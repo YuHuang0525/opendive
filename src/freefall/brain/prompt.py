@@ -305,6 +305,14 @@ NOT_A_REQUEST = "not a request"
 # the rest of the same sentence, or not meant for Sayfall at all, and the task
 # it stopped was still wanted (server/session.py, conversation_hint).
 CUT_SHORT = "cut short by the words that came next"
+# Words heard while a task is running go to that task as feedback instead of
+# stopping it (live/agent.py): most of them are the rest of the sentence, a
+# detail, or not meant for Sayfall, and the work under way was still wanted.
+WHILE_WORKING = (
+    "The user spoke while you were working: {text!r}. If it changes, corrects or cancels this task, do what it "
+    "says now. If it adds a step, do that too. If it was not meant for you, ignore it and carry on."
+)
+HEARD_WHILE_WORKING = "heard while you were working on the line above"
 # With a voice path that only transcribes, nobody else answers the user.
 VOICE_REPLY_HINT = (
     'When it is a question for you, include a short direct reply with say "..." so the user gets it in the app. '

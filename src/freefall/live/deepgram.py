@@ -1,4 +1,9 @@
-"""Deepgram Flux v2. Only mono microphone samples go to Deepgram.
+"""Deepgram: Flux (v2) and Nova-3 (v1). Only mono microphone samples go to Deepgram.
+
+Flux detects turns itself and is the quicker of the two for English. It does
+not hear Chinese: `flux-general-multi` served v1.0 (10 languages) and refused a
+`zh` language hint. Nova-3 with `language=multi` writes down Mandarin, English
+and both in one sentence, so it is the backend for anyone who mixes languages.
 
 Flux supplies the full transcript at each update and distinguishes a possible
 end of speech from a confirmed one. Every finished sentence that has words in
@@ -15,6 +20,7 @@ import asyncio
 import json
 import re
 import ssl
+import time
 from collections.abc import AsyncIterator, Sequence
 from urllib.parse import urlencode
 
@@ -87,7 +93,9 @@ ADDRESS = re.compile(
 
 
 # Sounds people make while thinking. Alone they are not worth a planner request.
-FILLER = frozenset("um uh er hmm hm mm mhm oh ah okay ok yeah yes no right so well like and".split())
+FILLER = frozenset(
+    "um uh er hmm hm mm mhm oh ah okay ok yeah yes no right so well like and 嗯 啊 呃 哦 噢 额 那个 这个 就是".split()
+)
 
 
 def request_text(text: str) -> str:
@@ -229,5 +237,146 @@ class FluxBackend:
             await ws.close()
 
 
+# Nova-3 has no turn detection of its own. `endpointing` marks a pause
+# (`speech_final`), which is only a guess that the speaker has finished and
+# starts the planner's head start; `utterance_end_ms` (1000 is the least
+# Deepgram allows) confirms it after that long without a word.
+NOVA_ENDPOINTING_MS = 300
+NOVA_UTTERANCE_END_MS = 1000
+# If the confirmation never comes after a pause, the sentence is handed over anyway.
+NOVA_GIVE_UP_S = 2.5
+
+
+class NovaBackend(FluxBackend):
+    """`deepgram:nova-3` detects the language as it goes (55 of them);
+    `deepgram:nova-3:en+zh` tells it which to expect, which it hears better."""
+
+    def __init__(self, model: str, key: str | None, hints: Sequence[str] = ()):
+        if not key:
+            raise ProviderError("Save DEEPGRAM_API_KEY in Settings > Models to use Deepgram Live")
+        if model != "nova-3" or not all(re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z]{2,4})?", h) for h in hints):
+            raise ProviderError("Deepgram Live needs nova-3, optionally with languages, as in nova-3:en+zh")
+        self.model = model
+        self.hints = tuple(hints)
+        self.name = f"deepgram:{model}" + (":" + "+".join(hints) if hints else "")
+        self._key = key
+        self._ws = None
+        self._audio = bytearray()
+        self._reset()
+        self._last_text = ""
+
+    def _reset(self) -> None:
+        self._open = False  # words were heard and not handed over yet
+        self._finals: list[str] = []  # finished pieces of this utterance
+        self._interim = ""  # the piece still being heard
+        self._guessed = False  # a draft is out for the words so far
+        self._paused_t: float | None = None  # the last pause with nothing heard since
+
+    async def connect(self, system: str, tools: Sequence[ToolSpec]) -> None:
+        query = urlencode(
+            [
+                ("model", self.model),
+                ("language", "multi"),
+                *(("language_hint", h) for h in self.hints),
+                ("encoding", "linear16"),
+                ("sample_rate", RATE),
+                ("interim_results", "true"),  # required for utterance_end_ms
+                ("endpointing", NOVA_ENDPOINTING_MS),
+                ("utterance_end_ms", NOVA_UTTERANCE_END_MS),
+                ("smart_format", "true"),
+                # Without them "Claude Desktop" came back as "Cloud Desktop".
+                *(("keyterm", term) for term in KEYTERMS),
+            ]
+        )
+        try:
+            self._ws = await connect(
+                f"wss://api.deepgram.com/v1/listen?{query}",
+                additional_headers={"Authorization": f"Token {self._key}"},
+                ssl=ssl.create_default_context(cafile=certifi.where()),
+                open_timeout=10,
+                close_timeout=2,
+            )
+        except InvalidStatus as exc:
+            raise ProviderError(
+                f"Deepgram refused Live (HTTP {exc.response.status_code}). Check the key and credits."
+            ) from None
+        except Exception:
+            await self.close()
+            raise ProviderError("Could not start Deepgram Nova. Check the network and API key.") from None
+
+    def _text(self) -> str:
+        return " ".join(part for part in (*self._finals, self._interim) if part).strip()
+
+    def _hand_over(self) -> list[LiveEvent]:
+        text = self._text()
+        request = request_text(text)
+        self._reset()
+        self._last_text = ""
+        return [
+            LiveEvent("transcript_in", text=text, final=True, replace=True, addressed=bool(request)),
+            LiveEvent("activity", active=False),
+            LiveEvent("request" if request else "discard_draft", text=request),
+        ]
+
+    def result_events(self, msg: dict, now: float | None = None) -> list[LiveEvent]:
+        """One `Results` or `UtteranceEnd` message as the events Flux turns give."""
+        now = time.monotonic() if now is None else now
+        if msg.get("type") == "UtteranceEnd":
+            # -1: nothing new since the last one. Words still arriving: the gap
+            # was inside the sentence, and handing over now would cut it in two.
+            if msg.get("last_word_end") == -1 or not self._open or self._interim:
+                return []
+            return self._hand_over()
+        alternatives = (msg.get("channel") or {}).get("alternatives") or [{}]
+        text = alternatives[0].get("transcript", "")
+        if not isinstance(text, str):
+            raise ProviderError("Invalid Nova transcript")
+        text = text.strip()
+        if not text:
+            if self._open and self._paused_t is not None and now - self._paused_t > NOVA_GIVE_UP_S:
+                return self._hand_over()
+            return []
+        events = []
+        if not self._open:
+            self._open = True
+            events.extend([LiveEvent("discard_draft"), LiveEvent("activity", active=True)])
+        elif self._guessed:
+            events.append(LiveEvent("discard_draft"))  # the speaker went on after the pause
+        self._guessed, self._paused_t = False, None
+        if msg.get("is_final"):
+            self._finals.append(text)
+            self._interim = ""
+        else:
+            self._interim = text
+        full = self._text()
+        if full != self._last_text:
+            events.append(LiveEvent("transcript_in", text=full, final=False, replace=True, addressed=None))
+            self._last_text = full
+        if msg.get("speech_final"):
+            if is_stop(full):
+                return events + self._hand_over()  # "stop" never waits for a confirmation
+            self._paused_t = now
+            if request := request_text(full):
+                events.append(LiveEvent("draft", text=request))
+                self._guessed = True
+        return events
+
+    async def events(self) -> AsyncIterator[LiveEvent]:
+        try:
+            async for raw in self._ws:
+                msg = json.loads(raw)
+                if not isinstance(msg, dict) or msg.get("type") == "Error":
+                    raise ProviderError("Nova stream error")
+                if msg.get("type") in ("Results", "UtteranceEnd"):
+                    for event in self.result_events(msg):
+                        yield event
+        except (ConnectionClosed, ValueError, ProviderError):
+            yield LiveEvent("error", text="Deepgram stream interrupted")
+        yield LiveEvent("closed")
+
+
 def create(model: str, config: Config, **kw) -> FluxBackend:
+    if model.startswith("nova"):
+        name, _, hints = model.partition(":")
+        return NovaBackend(name, config.api_key("deepgram"), [h for h in hints.split("+") if h])
     return FluxBackend(model or "flux-general-en", config.api_key("deepgram"))

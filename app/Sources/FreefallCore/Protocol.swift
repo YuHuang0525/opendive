@@ -143,6 +143,11 @@ public enum LiveProviders {
     public static let appDefault = "chatgpt-live:"
     public static let flux = "deepgram:flux-general-en"
     public static let fluxMultilingual = "deepgram:flux-general-multi"
+    /// Nova-3 hears Chinese, which Flux does not (src/freefall/live/deepgram.py).
+    /// With languages named it expects those; without, it detects among 55.
+    public static let novaChinese = "deepgram:nova-3:en+zh"
+    public static let nova = "deepgram:nova-3"
+    public static let deepgram = [flux, fluxMultilingual, novaChinese, nova]
     public static let appVendors: Set<String> = ["chatgpt-live", "deepgram", "gemini-live", "gemini", "openai-realtime", "realtime", "openai"]
 
     /// `spec` when the app may use it, else the default.

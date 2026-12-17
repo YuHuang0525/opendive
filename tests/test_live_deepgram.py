@@ -304,16 +304,16 @@ def test_each_sentence_is_read_with_the_ones_before(monkeypatch, tmp_path):
             ws.turn("EndOfTurn", "Close the window for me.", 0)
             await until(lambda: len(planner.requests) == 1)
             assert "CONVERSATION SO FAR" not in planner.requests[0]  # nothing was said before it
-            ws.turn("EndOfTurn", "On the right side,", 1)
+            ws.turn("EndOfTurn", "No, on the right side,", 1)
             await until(lambda: len(s.conversation) == 2)
             s.ring.push(Frame(img.getvalue(), 64, 40, s.clock.now()))  # a screen from after the stop
             await until(lambda: len(planner.requests) == 2 and s.job.done())
             first = "- Heard: 'Close the window for me.'; result: cut short by the words that came next"
-            assert first in planner.requests[1] and "Task: On the right side," in planner.requests[1]
-            assert "Heard: 'On the right side,'" not in planner.requests[1]  # not part of its own past
+            assert first in planner.requests[1] and "Task: No, on the right side," in planner.requests[1]
+            assert "Heard: 'No, on the right side,'" not in planner.requests[1]  # not part of its own past
             ws.turn("EndOfTurn", "the game.", 2)
             await until(lambda: len(planner.requests) == 3 and s.job.done())
-            second = "- Heard: 'On the right side,'; you said: 'Which window?'; result: asked which window"
+            second = "- Heard: 'No, on the right side,'; you said: 'Which window?'; result: asked which window"
             assert f"{first}\n{second}\n<<<END CONVERSATION>>>" in planner.requests[2]
             # Memory was never set: the conversation does not wait for it, and it ends with Live.
             assert not s.memory and len(s.conversation) == 3
@@ -335,3 +335,184 @@ def test_each_sentence_is_read_with_the_ones_before(monkeypatch, tmp_path):
             await s.close()
 
     asyncio.run(run())
+
+
+def test_words_heard_mid_task_go_to_the_planner_that_is_working(monkeypatch, tmp_path):
+    """A new sentence used to stop whatever was running. Most are the rest of
+    the request or not meant for Sayfall: the task goes on and reads them at
+    its next step. If it ends first, they start as a request of their own."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    class Planner:
+        name = "anthropic:claude-sonnet-5-5"
+        supports_images = True
+        supports_audio_in = False
+        coordinate_space = "pixels"
+
+        def __init__(self):
+            self.requests = []
+            self.gates = [asyncio.Event(), asyncio.Event()]
+
+        async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
+            self.requests.append(messages[-1].content)
+            n = len(self.requests)
+            if n <= 2:
+                await self.gates[n - 1].wait()
+            yield [
+                'note "the window is open"\n',
+                'say "Closed."\ndone "closed the left one"\n',
+                'done "pressed seven"\n',
+            ][n - 1]
+
+    async def run():
+        ws, planner = Socket(), Planner()
+        mock_connection(monkeypatch, ws)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "mock-planner")
+        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        cfg = Config(
+            provider=planner.name,
+            live_provider="deepgram:",
+            decider="local",
+            grounder="",
+            data_dir=str(tmp_path),
+            head_start=False,
+        )
+        s = Session(cfg)
+
+        async def collect(kind, **data):
+            pass
+
+        s.emit = collect
+        img = BytesIO()
+        Image.new("RGB", (64, 40), "white").save(img, "JPEG")
+        s.ring.push(Frame(img.getvalue(), 64, 40, s.clock.now()))
+        try:
+            await s.live_start()
+            told = lambda: [x["told_planner"] for x in s.live.trace if "told_planner" in x]  # noqa: E731
+            ws.turn("EndOfTurn", "Close the window.", 0)
+            await until(lambda: len(planner.requests) == 1)
+            ws.turn("EndOfTurn", "The left one.", 1)
+            await until(lambda: told() == ["The left one."])
+            assert len(s.tasks.list()) == 1 and not s.job.done()  # still the same task, still running
+            planner.gates[0].set()
+            await until(lambda: len(planner.requests) == 2)
+            assert "The user spoke while you were working: 'The left one.'" in planner.requests[1]
+            # Heard during its last step: nothing is left to read it, so it runs next.
+            ws.turn("EndOfTurn", "And press seven.", 2)
+            await until(lambda: len(told()) == 2)
+            planner.gates[1].set()
+            await until(lambda: len(planner.requests) == 3 and s.job.done())
+            assert [t.title for t in s.tasks.list()] == ["Close the window.", "And press seven."]
+            assert "Task: And press seven." in planner.requests[2]
+            assert [(t.heard, t.result) for t in s.conversation] == [
+                ("Close the window.", "closed the left one"),
+                ("The left one.", "heard while you were working on the line above"),
+                ("And press seven.", "pressed seven"),
+            ]
+            assert s.conversation[0].said == ["Closed."]  # said after the other words had joined the conversation
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_only_a_correction_stops_the_task_at_once():
+    from freefall.live.agent import corrects
+
+    for text in (
+        "No, the other one.",
+        "Yeah. No. Go back.",
+        "Uh, wait.",
+        "Don't send it.",
+        "Actually, open Safari.",
+        "不是这个",
+    ):
+        assert corrects(text), text
+    for text in ("Yep.", "The left one.", "And press seven.", "Now click reply in thread.", "Open the notes app."):
+        assert not corrects(text), text
+
+
+# ------------------------------------------------------------------ Nova-3
+def nova(*hints):
+    from freefall.live.deepgram import NovaBackend
+
+    return NovaBackend("nova-3", "mock-key", hints)
+
+
+def results(text, final=False, pause=False):
+    return dict(type="Results", is_final=final, speech_final=pause, channel=dict(alternatives=[dict(transcript=text)]))
+
+
+def kinds(events):
+    return [(e.kind, e.text) if e.kind in ("draft", "request", "transcript_in") else e.kind for e in events]
+
+
+def test_nova_is_chosen_by_name_and_takes_languages(monkeypatch):
+    from freefall.live.deepgram import NovaBackend
+
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "mock-key")
+    backend = make_backend("deepgram:nova-3:en+zh", Config())
+    assert isinstance(backend, NovaBackend) and backend.hints == ("en", "zh")
+    assert backend.name == "deepgram:nova-3:en+zh" and backend.silent and backend.hands_over
+    assert make_backend("deepgram:nova-3", Config()).hints == ()
+    for bad in ("deepgram:nova-3:en&keyterm=x", "deepgram:nova-2"):
+        with pytest.raises(ProviderError):
+            make_backend(bad, Config())
+
+    seen = {}
+
+    async def connect(url, **kwargs):
+        seen.update(url=urlsplit(url), headers=kwargs["additional_headers"])
+        return Socket()
+
+    monkeypatch.setattr("freefall.live.deepgram.connect", connect)
+    asyncio.run(backend.connect("", ()))
+    query = parse_qs(seen["url"].query)
+    assert seen["url"].path == "/v1/listen" and seen["headers"] == {"Authorization": "Token mock-key"}
+    assert query["language"] == ["multi"] and query["language_hint"] == ["en", "zh"]
+    # Words only count as a finished sentence after a second without one, which needs interim results.
+    assert query["utterance_end_ms"] == ["1000"] and query["interim_results"] == ["true"]
+    assert "Claude Desktop" in query["keyterm"]
+
+
+def test_nova_hands_a_sentence_over_whole_after_its_pauses():
+    b = nova("en", "zh")
+    assert kinds(b.result_events(results("Can you"))) == ["discard_draft", "activity", ("transcript_in", "Can you")]
+    # A pause is only a guess that the speaker has finished: a draft, for the head start.
+    assert kinds(b.result_events(results("Can you", final=True, pause=True), now=10.0)) == [("draft", "Can you")]
+    assert b.result_events(results(""), now=10.5) == []
+    # More words: the guess is withdrawn and the sentence goes on.
+    assert kinds(b.result_events(results("open the"))) == ["discard_draft", ("transcript_in", "Can you open the")]
+    # A gap reported while words are still arriving does not cut the sentence in two.
+    assert b.result_events(dict(type="UtteranceEnd", last_word_end=2.1)) == []
+    done = "Can you open the 声音 settings"
+    assert kinds(b.result_events(results("open the 声音 settings", final=True, pause=True), now=12.0)) == [
+        ("transcript_in", done),
+        ("draft", done),
+    ]
+    assert b.result_events(dict(type="UtteranceEnd", last_word_end=-1)) == []  # nothing new: ignored
+    ended = b.result_events(dict(type="UtteranceEnd", last_word_end=4.0))
+    assert kinds(ended) == [("transcript_in", done), "activity", ("request", done)]
+    assert ended[0].final and ended[0].addressed
+    assert b.result_events(dict(type="UtteranceEnd", last_word_end=4.0)) == []  # already handed over
+
+
+def test_nova_stop_filler_and_a_confirmation_that_never_comes():
+    b = nova()
+    # "Stop" does not wait a second to be confirmed.
+    assert kinds(b.result_events(results("Stop.", final=True, pause=True)))[-1] == ("request", "Stop.")
+    # A sound with nothing to act on starts nothing, and does not stick to the next sentence.
+    b.result_events(results("嗯", final=True, pause=True), now=1.0)
+    assert kinds(b.result_events(dict(type="UtteranceEnd", last_word_end=1.0)))[-1] == "discard_draft"
+    assert kinds(b.result_events(results("打开设置")))[-1] == ("transcript_in", "打开设置")
+    b.result_events(results("打开设置", final=True, pause=True), now=5.0)
+    assert b.result_events(results(""), now=6.0) == []
+    assert kinds(b.result_events(results(""), now=7.6))[-1] == ("request", "打开设置")
+
+
+def test_a_reply_in_chinese_heard_back_is_still_an_echo():
+    from freefall.live.agent import _units
+
+    assert _units("打开 Chrome 设置") == ["打", "开", "chrome", "设", "置"]

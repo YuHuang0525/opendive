@@ -29,7 +29,7 @@ from PIL import Image, ImageChops
 from .. import draw
 from ..audio.utterance import is_stop
 from ..brain.head_start import spoken_words
-from ..brain.prompt import CUT_SHORT, NOT_A_REQUEST
+from ..brain.prompt import CUT_SHORT, HEARD_WHILE_WORKING, NOT_A_REQUEST, WHILE_WORKING
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
 from ..types import Frame, ToolSpec
@@ -130,6 +130,33 @@ REF = re.compile(r'(?:(?<=^)|(?<=[\s(,]))@(?:"([^"]+)"|\'([^\']+)\'|(t\d+)\b)')
 # word right after it: `point "instruction"` is text and stays verbatim.
 REF_VERBS = POINTER | {"point"}
 RAW_TOLERANCE_PX = 16
+
+
+# First words that take back or redirect what is being done. They stop the
+# running task at once; anything else waits for its next step.
+_CORRECTS = frozenset("no nope nah not wait stop don dont cancel never wrong actually instead hold undo".split())
+_CORRECTS_CJK = ("不", "别", "別", "等", "停", "取消", "错", "錯", "算了")
+_LEAD_IN = frozenset("uh um er oh ah hey ok okay yeah yes well so and but sayfall".split())
+
+
+def _units(text: str) -> list[str]:
+    """Words, with Chinese, Japanese and Korean writing taken a character at a
+    time: it has no spaces, so a whole sentence would count as one word and a
+    reply heard back with one character different would not look like an echo."""
+    out: list[str] = []
+    for word in spoken_words(text).split():
+        if any("\u3040" <= c <= "\u30ff" or "\u3400" <= c <= "\u9fff" or "\uac00" <= c <= "\ud7af" for c in word):
+            out.extend(word)
+        else:
+            out.append(word)
+    return out
+
+
+def corrects(text: str) -> bool:
+    words = spoken_words(text).split()
+    while words and words[0] in _LEAD_IN:
+        words.pop(0)
+    return bool(words) and (words[0] in _CORRECTS or words[0].startswith(_CORRECTS_CJK))
 
 
 @dataclass
@@ -542,9 +569,9 @@ class LiveAgent:
         saying them takes: after that the same words are the user's."""
         if not self.speak:
             return False
-        heard, now = spoken_words(text).split(), self.s.clock.now()
+        heard, now = _units(text), self.s.clock.now()
         for at, said in getattr(self.s, "said", ()):
-            words = spoken_words(said).split()
+            words = _units(said)
             if not heard or now - at > 4 + len(words) / 2:
                 continue
             run = difflib.SequenceMatcher(None, heard, words, autojunk=False).find_longest_match()
@@ -771,6 +798,42 @@ class LiveAgent:
         await self.s.say(text[:300])
         return {"ok": True}
 
+    def _tell_planner(self, text: str) -> bool:
+        """Give words heard mid-task to the planner that is working, as
+        feedback for its next step, and leave the task running. False when
+        no planner is working (an instant command, a Live tool). If the task
+        ends before a step read them, they start as a request of their own."""
+        from ..server.session import Turn
+
+        s = self.s
+        b, job = s.planning, s.job
+        if b is None or job is None or job.done():
+            return False
+        line = WHILE_WORKING.format(text=text[:300])
+        task_id = s.current
+        b.feedback.append(line)
+        turn = Turn(None, text, s.clock.now())
+        turn.result = HEARD_WHILE_WORKING
+        s.conversation.append(turn)
+        self.trace.append({"t": round(s.clock.now(), 3), "told_planner": text[:200]})
+
+        async def unread() -> None:
+            await asyncio.gather(job, return_exceptions=True)
+            if line not in b.feedback or s.live is not self or s.stopping or task_id in s.stopped:
+                return  # a step read it, or Live ended, or the task was stopped or failed
+            if turn in s.conversation:
+                s.conversation.remove(turn)  # it becomes a request of its own below
+            if s.turn_busy():
+                return  # something else started meanwhile and heard the newer words
+            result = await self.tool_task("request", text)
+            if not result.get("ok"):
+                await s.emit("error", code="live", message=result["error"])
+
+        watcher = asyncio.create_task(unread())
+        self.tasks.add(watcher)
+        watcher.add_done_callback(self.tasks.discard)
+        return True
+
     async def tool_task(self, op: str = "status", text: str = "") -> dict:
         s = self.s
         heard = op == "request"  # the user's words, not a task a voice model wrote
@@ -780,7 +843,11 @@ class LiveAgent:
             if is_stop(text):
                 await s.stop()
                 return {"ok": True}
-            if s.turn_busy():  # a correction or a new request replaces what is running
+            if s.turn_busy():
+                if not corrects(text) and self._tell_planner(text):
+                    return {"ok": True}
+                # A correction, or nothing is planning that could take it in:
+                # the new words replace what is running.
                 s.heard_result(s.current, CUT_SHORT)
                 await s.stop(notify=False)
             if s.head is not None and spoken_words(s.head.task) == spoken_words(text):

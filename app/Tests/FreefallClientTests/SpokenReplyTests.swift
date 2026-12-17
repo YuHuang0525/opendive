@@ -59,3 +59,12 @@ import Testing
         #expect(r.peak > 0.05, "peak \(r.peak): the audio is not silent")
     }
 }
+
+@Test func aReplyInChineseIsNotReadByTheEnglishVoice() {
+    #expect(SystemSpeech.chineseShare("已经打开声音设置。") > 0.8)
+    #expect(SystemSpeech.chineseShare("Opened the sound settings.") == 0)
+    // A Chinese sentence that names an app in English is still a Chinese sentence.
+    #expect(SystemSpeech.chineseShare("已经打开 Chrome 了") >= 0.25)
+    #expect(SystemSpeech.voice(for: "Opened the sound settings.") == nil)  // the system voice, as before
+    #expect(SystemSpeech.chineseShare("") == 0)
+}

@@ -250,15 +250,28 @@ def test_saying_stop_stops_without_waiting_for_the_voice_model(monkeypatch, tmp_
     session_test(monkeypatch, tmp_path, scenario)
 
 
-def test_a_new_request_replaces_the_running_one(monkeypatch, tmp_path):
+def test_a_correction_replaces_the_running_request(monkeypatch, tmp_path):
     async def scenario(s, voice, planner):
         voice.hand_over("Work out twelve times seven", "h1")
         await until(lambda: planner.requests and s.turn_busy())
         first = s.job
-        voice.hand_over("Work out twelve times eight instead", "h2")
+        voice.hand_over("No, work out twelve times eight instead", "h2")
         await until(lambda: s.job is not first and s.turn_busy())
         assert first.cancelled()
-        assert s.tasks.active().title == "Work out twelve times eight instead"
+        assert s.tasks.active().title == "No, work out twelve times eight instead"
+
+    session_test(monkeypatch, tmp_path, scenario)
+
+
+def test_other_words_leave_the_running_request_running(monkeypatch, tmp_path):
+    async def scenario(s, voice, planner):
+        voice.hand_over("Work out twelve times seven", "h1")
+        await until(lambda: planner.requests and s.turn_busy())
+        first = s.job
+        voice.hand_over("And then close the calculator", "h2")
+        await until(lambda: any("told_planner" in x for x in s.live.trace))
+        assert s.job is first and not first.done()
+        assert s.tasks.active().title == "Work out twelve times seven"
 
     session_test(monkeypatch, tmp_path, scenario)
 

@@ -226,8 +226,10 @@ struct SettingsView: View {
                                                           set: { state.chooseLiveProvider($0) })) {
                     Text("ChatGPT plan").tag(LiveProviders.appDefault)
                     Text("Deepgram Flux · English").tag(LiveProviders.flux)
-                    Text("Deepgram Flux · Multilingual").tag(LiveProviders.fluxMultilingual)
-                    if ![LiveProviders.appDefault, LiveProviders.flux, LiveProviders.fluxMultilingual].contains(state.liveProvider) {
+                    Text("Deepgram Flux · 10 European and Asian languages, no Chinese").tag(LiveProviders.fluxMultilingual)
+                    Text("Deepgram Nova-3 · English and Chinese, also mixed").tag(LiveProviders.novaChinese)
+                    Text("Deepgram Nova-3 · 55 languages, detected").tag(LiveProviders.nova)
+                    if !([LiveProviders.appDefault] + LiveProviders.deepgram).contains(state.liveProvider) {
                         Text(state.liveProvider).tag(state.liveProvider)
                     }
                 }
@@ -238,7 +240,7 @@ struct SettingsView: View {
                     Button("Opus 5.5") { useFlux("claude-opus-5-5") }
                 }
                 if state.liveProvider.hasPrefix("deepgram:") {
-                    Text("Live streams your microphone to Deepgram. Start each request with “Sayfall”, or say “stop” to cancel. The planner gets the request and screen. Both the Deepgram and planner keys are required.")
+                    Text("Live streams your microphone to Deepgram. Just talk, or say “stop” to cancel. The planner gets each sentence and the screen. Both the Deepgram and planner keys are required.")
                         .font(T.callout).foregroundStyle(P.ink2)
                     if state.voiceKeptLocal {
                         Text("Live is off while using local speech recognition. Change this in Voice.")
@@ -277,7 +279,8 @@ struct SettingsView: View {
     }
 
     private func useFlux(_ model: String) {
-        let flux = state.liveProvider == LiveProviders.fluxMultilingual ? LiveProviders.fluxMultilingual : LiveProviders.flux
+        // Keep the Deepgram model already chosen; from the ChatGPT plan, start with English Flux.
+        let flux = LiveProviders.deepgram.contains(state.liveProvider) ? state.liveProvider : LiveProviders.flux
         state.chooseLiveProvider(flux, claude: model)
         keyAccount = "DEEPGRAM_API_KEY"
     }

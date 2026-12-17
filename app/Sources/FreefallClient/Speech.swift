@@ -76,9 +76,23 @@ public final class SystemSpeech: SpeechEngine {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return nil }
         let u = AVSpeechUtterance(string: t)
-        u.voice = voice
+        u.voice = voice ?? Self.voice(for: t)
         u.rate = rate
         return u
+    }
+
+    /// With no voice chosen in Settings, a reply written in Chinese gets a
+    /// Chinese voice: the system's English one reads it as silence or letters.
+    /// Nil (the system voice) for everything else.
+    static func voice(for text: String) -> AVSpeechSynthesisVoice? {
+        chineseShare(text) >= 0.25 ? AVSpeechSynthesisVoice(language: "zh-CN") : nil
+    }
+
+    /// How much of `text` is Chinese characters, 0...1.
+    static func chineseShare(_ text: String) -> Double {
+        let scalars = text.unicodeScalars.filter { !$0.properties.isWhitespace }
+        guard !scalars.isEmpty else { return 0 }
+        return Double(scalars.filter { (0x3400...0x9FFF).contains($0.value) }.count) / Double(scalars.count)
     }
 
     public func speak(_ text: String) {

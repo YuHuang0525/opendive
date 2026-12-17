@@ -31,6 +31,7 @@ STT_PER_MIN = {
     "gpt-4o-transcribe": 0.006,
     "flux-general-en": 0.0065,
     "flux-general-multi": 0.0078,
+    "nova-3": 0.0058,  # multilingual streaming, the price list's promotion in December 2026 (was 0.0092)
 }
 
 

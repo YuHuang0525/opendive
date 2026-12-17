@@ -429,8 +429,10 @@ class Session:
 
     async def say(self, text):
         self.said.append((self.clock.now(), text))
-        if self.conversation and self.conversation[-1].task_id == self.current:
-            self.conversation[-1].said.append(text)
+        for turn in reversed(self.conversation):  # words heard meanwhile may have joined after it
+            if turn.task_id is not None and turn.task_id == self.current:
+                turn.said.append(text)
+                break
         await self.emit("say", text=text)
 
     async def emit_media(self, kind, payload):
