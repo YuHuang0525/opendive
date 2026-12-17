@@ -116,6 +116,7 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # Sent as-is to OpenAI-compatible servers: on a paid endpoint a higher
         # effort bills more reasoning tokens, so a cloned repo may not raise it.
         "reasoning_effort",
+        "claude_effort",
     }
 )
 
@@ -273,6 +274,9 @@ class Config:
     # (brain/head_start.py). It can send a screenshot for speech that turns out
     # not to be a request.
     head_start: bool = True
+    # anthropic: planner, how much Claude thinks per step: low, medium, high,
+    # xhigh or max ("" = the model's default). Higher is slower and costs more.
+    claude_effort: str = "low"
     codex_effort: str = "low"  # reasoning effort per planner turn; "" = the model's default
 
     # Ollama: thinking is off by default so thinking models

@@ -24,6 +24,8 @@ make open     # open it
 
 To use your ChatGPT plan, install the [Codex CLI](https://developers.openai.com/codex), run `codex login` once, then pick **Use my ChatGPT plan** in Settings > Models.
 
+To have Claude look at the screen and choose the clicks instead, add an Anthropic API key in Settings > Models. It uses Claude Opus 5.5 unless you pick another model. Claude Max, Ultra and Team plans [include monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) you can claim for this. Live voice still runs on your ChatGPT plan.
+
 The app asks for Screen Recording, Accessibility, Input Monitoring and the microphone. Start in **Dry-run** mode: it shows what it would do and clicks nothing. Then turn on **Live** in the menu-bar popover and just talk.
 
 Holding Control+Space to talk also works, but your ChatGPT plan does not cover that kind of speech-to-text. It needs a speech model on your Mac (Settings > Voice) or an OpenAI API key.
@@ -118,6 +120,7 @@ Most are in the app. The rest go in `~/.config/sayfall/config.toml`:
 provider = "chatgpt:"            # the planner; or anthropic:..., gemini:..., openrouter:..., ollama:...
 live_provider = "chatgpt-live:"  # the voice; or gemini-live:gemini-4-live, openai-realtime:gpt-realtime-2.1
 head_start = true                # false: never ask the planner before a request is confirmed
+claude_effort = "low"            # how much Claude thinks per step: low, medium, high, xhigh or max
 ```
 
 The command line does the same work without the app: `.venv/bin/sayfall --help`. It is a dry run unless you pass `--live`.

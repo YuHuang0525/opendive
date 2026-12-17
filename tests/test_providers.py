@@ -6,7 +6,7 @@ import pytest
 
 from freefall.config import Config, load_config, split_spec
 from freefall.decide import get_decider
-from freefall.providers import _http, get_provider
+from freefall.providers import _http, anthropic, get_provider
 from freefall.providers.base import Message, ProviderError
 from freefall.types import Frame
 
@@ -64,9 +64,68 @@ def test_anthropic_stream(mock, monkeypatch):
     assert "".join(collect(p)) == "click 1 2\n"
     body = json.loads(seen[0].content)
     assert seen[0].headers["x-api-key"] == "k"
-    assert body["system"] == "sys" and body["stream"] is True
+    assert body["system"] == [{"type": "text", "text": "sys", "cache_control": {"type": "ephemeral"}}]
+    assert body["stream"] is True and "thinking" not in body
+    assert body["output_config"] == {"effort": "low"} and body["max_tokens"] >= 8000
     assert body["messages"][0]["content"][0]["type"] == "image"
     assert p.timing.input_tokens == 12 and p.timing.first_token_at is not None
+
+
+@pytest.mark.parametrize(
+    "model, effort",
+    [
+        ("claude-opus-5-5", True),
+        ("claude-sonnet-5-5", True),
+        ("claude-haiku-5-5", True),
+        ("claude-fable-5-2", True),
+        ("claude-opus-5", True),
+        ("claude-sonnet-4-6", True),
+        ("claude-opus-4-5-20251101", True),
+        # These refuse the setting, and an unknown name gets the plain request.
+        ("claude-haiku-4-5", False),
+        ("claude-sonnet-4-5-20250929", False),
+        ("claude-opus-4-20250514", False),
+        ("claude-3-5-haiku-20241022", False),
+        ("my-proxy-model", False),
+    ],
+)
+def test_claude_effort_is_sent_only_to_models_that_take_it(model, effort):
+    body = anthropic.build_payload(model, [Message("user", "hi")], [], 600, "low")
+    assert ("output_config" in body) is effort
+    assert (body["max_tokens"] > 600) is effort
+    assert "output_config" not in anthropic.build_payload(model, [Message("user", "hi")], [], 600, "")
+
+
+@pytest.mark.parametrize(
+    "delta, says",
+    [
+        ({"stop_reason": "max_tokens"}, "cut off"),
+        ({"stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber"}}, r"declined.*\(cyber\)"),
+        ({"stop_reason": "refusal", "stop_details": None}, "declined this request. Try"),
+    ],
+)
+def test_a_claude_reply_that_did_not_finish_is_an_error(mock, monkeypatch, delta, says):
+    mock(
+        lambda r: sse(
+            [
+                {"type": "content_block_start", "content_block": {"type": "thinking", "thinking": ""}},
+                {"type": "content_block_delta", "delta": {"type": "thinking_delta", "thinking": "hm"}},
+                {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "click 1 2\nscroll 0 5"}},
+                {"type": "message_delta", "delta": delta, "usage": {"output_tokens": 4}},
+                {"type": "message_stop"},
+            ]
+        )
+    )
+    p = get_provider("anthropic:claude-opus-5-5", cfg_with(monkeypatch, ANTHROPIC_API_KEY="k"))
+    got = []
+
+    async def go():
+        async for c in p.stream([Message("user", "hi")]):
+            got.append(c)
+
+    with pytest.raises(ProviderError, match=says):
+        asyncio.run(go())
+    assert got == ["click 1 2\nscroll 0 5"]  # thinking is never read as commands
 
 
 def test_gemini_stream(mock, monkeypatch):
