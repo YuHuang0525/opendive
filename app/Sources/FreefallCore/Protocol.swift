@@ -428,8 +428,26 @@ public struct ClientState: Codable, Equatable, Sendable {
         /// cmd_id of the last command the client had run when it read this focus.
         public var after_cmd: String?
     }
+    /// An app with a window on screen, under the name `open "..."` takes.
+    public struct OpenApp: Codable, Equatable, Sendable {
+        public var name: String
+        public var windows: Int
+        /// None of its windows are on the display in the screenshot.
+        public var elsewhere: Bool
+        public init(name: String, windows: Int, elsewhere: Bool) {
+            self.name = name
+            self.windows = windows
+            self.elsewhere = elsewhere
+        }
+    }
     public var held: [String]
     public var frontmost_app: String?
+    /// Apps with a window on screen, front to back. "Go back to the game"
+    /// went to a chat project called Game in the app in front: the planner
+    /// saw one screenshot and had no way to know a game was open behind it.
+    /// Names and counts only, never window titles. Nil in Private mode,
+    /// where another app's name never goes to the brain.
+    public var open_apps: [OpenApp]? = nil
     /// The bundle id of the app `frontmost_app` names, under the same rule.
     public var frontmost_bundle: String? = nil
     public var pointer: Point

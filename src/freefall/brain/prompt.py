@@ -326,6 +326,14 @@ KEEP_GOING_HINT = (
     "until the user tells you to stop or the job cannot go on, and say only what the user needs to hear. "
     "An ordinary request is not a standing instruction: do it and write done."
 )
+# With the list of open apps (server/session.py, apps_hint).
+APPS_HINT = (
+    "When the user names one of these apps or a kind of app (the game, the browser, the terminal), or says to go "
+    'back or switch to it, they mean that app: write open "<exact name>" and end the turn. A project, chat, tab, '
+    "file or folder with a similar name inside the app in front is not that app; use it only when the user says "
+    "project, chat, tab or file, or when no open app fits. An app on another screen comes forward there, where "
+    "you cannot see or click it: tell the user instead of guessing."
+)
 KEEPING_ON = "I'll keep going until you say stop."
 KEEPING_ON_ZH = "我会一直做下去,直到你说停。"
 # With a voice path that only transcribes, nobody else answers the user.

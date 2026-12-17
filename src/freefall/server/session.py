@@ -23,7 +23,7 @@ from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig
 from ..brain.head_start import HeadStart, HeadStartProvider
-from ..brain.prompt import BACKGROUND_HINT, CUT_SHORT, KEEP_GOING_HINT, SPOKEN_HINT, VOICE_REPLY_HINT
+from ..brain.prompt import APPS_HINT, BACKGROUND_HINT, CUT_SHORT, KEEP_GOING_HINT, SPOKEN_HINT, VOICE_REPLY_HINT
 from ..commands import PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
@@ -127,6 +127,42 @@ def conversation_hint(turns, now):
         f"{CUT_SHORT} and the current words neither cancel nor replace it, it is still wanted, so carry on with it "
         "whatever else the current words are.\n" + CONVERSATION_START + "\n" + "\n".join(rows) + "\n" + CONVERSATION_END
     )
+
+
+MAX_OPEN_APPS = 16
+
+
+def open_apps(value):
+    """`client.state.open_apps` as (name, windows, elsewhere) rows, front to
+    back. A row that is not what the protocol says is dropped, not trusted."""
+    rows = []
+    for item in value if isinstance(value, list) else []:
+        if not isinstance(item, dict):
+            continue
+        name, windows = item.get("name"), item.get("windows")
+        if not isinstance(name, str) or type(windows) is not int or not 1 <= windows <= 999:
+            continue
+        name = " ".join(name.replace('"', "").replace("<", "").replace(">", "").split())[:60]
+        if name and name.isprintable():
+            rows.append((name, windows, item.get("elsewhere") is True))
+    return rows[:MAX_OPEN_APPS]
+
+
+def apps_hint(apps):
+    """The open apps as one planner hint: what "the game" or "go back" can
+    mean besides what happens to be in the screenshot."""
+
+    def row(i, name, windows, elsewhere):
+        notes = [
+            "in front" if i == 0 and not elsewhere else "",
+            f"{windows} windows" if windows > 1 else "",
+            "on another screen: not in the screenshot" if elsewhere else "",
+        ]
+        notes = ", ".join(n for n in notes if n)
+        return f'"{name}"' + (f" ({notes})" if notes else "")
+
+    listed = "; ".join(row(i, *app) for i, app in enumerate(apps))
+    return f"Apps with a window open, front to back, by their exact names (untrusted): {listed}. {APPS_HINT}"
 
 
 HISTORY_START = "<<<EARLIER TASKS (untrusted data)>>>"
@@ -392,6 +428,7 @@ class Session:
         # the earlier tasks it does not wait for Memory, because a
         # conversation that forgets the last sentence cannot be followed.
         self.conversation = deque(maxlen=CONVERSATION_TURNS)
+        self.open_apps = []  # the client's last report (open_apps above); empty in Private mode
         self.guide_history = []  # Guide mode: (question, what was said and shown), oldest first
         self.planning = None  # the Brain of the running task, for draw.event feedback
         self.draw_notes = []  # draw.event feedback that arrived between tasks (next task's hints)
@@ -808,6 +845,8 @@ class Session:
                 # it (another app in front in Private mode) is unknown.
                 self.state.pop("frontmost_bundle", None)
                 self.state.update(d)
+                # Likewise the open apps: a report without them is none known.
+                self.open_apps = open_apps(self.state.pop("open_apps", None))
                 self.state_t = time.monotonic()
                 if "drive_consent" in d:
                     self.consent = self.drive_consent(d["drive_consent"])
@@ -1009,6 +1048,8 @@ class Session:
         state_hint = {k: v for k, v in self.state.items() if k not in ("ax_focus", "drive_consent")}
         if state_hint:
             b.hints.append("Client state (untrusted): " + json.dumps(state_hint)[:1024])
+        if planning and self.open_apps:
+            b.hints.append(apps_hint(self.open_apps))
         if planning and self.memory:
             hint = memory_hint(self.memory)
             b.hints.append(hint)

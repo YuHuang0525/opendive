@@ -1159,3 +1159,26 @@ import Testing
         #expect(out?.ok == true && out?.via == "ax-value")
     }
 }
+
+@Test func openAppsAreListedFrontToBackByName() {
+    let display = CGRect(x: 0, y: 0, width: 1440, height: 900)
+    let windows: [(pid: pid_t, bounds: CGRect)] = [
+        (10, CGRect(x: 100, y: 100, width: 900, height: 600)),  // Claude, in front
+        (99, CGRect(x: 0, y: 0, width: 1440, height: 24)),  // not a regular app: no name
+        (20, CGRect(x: 200, y: 80, width: 800, height: 700)),  // the game, behind it
+        (30, CGRect(x: 50, y: 50, width: 700, height: 500)),  // Chrome, two windows
+        (30, CGRect(x: 80, y: 80, width: 700, height: 500)),
+        (10, CGRect(x: 300, y: 300, width: 40, height: 20)),  // a sliver of Claude's: not a window to switch to
+        (40, CGRect(x: 1500, y: 100, width: 800, height: 600)),  // a terminal on the other display
+    ]
+    let names: [pid_t: String] = [10: "Claude", 20: "金铲铲之战", 30: "Google Chrome", 40: " iTerm2 "]
+    #expect(Apps.list(windows: windows, names: names, display: display) == [
+        .init(name: "Claude", windows: 1, elsewhere: false),
+        .init(name: "金铲铲之战", windows: 1, elsewhere: false),
+        .init(name: "Google Chrome", windows: 2, elsewhere: false),
+        .init(name: "iTerm2", windows: 1, elsewhere: true),
+    ])
+    // Without a screenshot yet, nothing is called elsewhere; and the list is capped.
+    #expect(Apps.list(windows: windows, names: names, display: nil).allSatisfy { !$0.elsewhere })
+    #expect(Apps.list(windows: windows, names: names, display: display, limit: 2).count == 2)
+}

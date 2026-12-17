@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import FreefallCore
 
 /// Thin, fail-soft wrapper over the Accessibility API. Every call returns nil
 /// or false instead of throwing, so the executor can fall back to events.
@@ -206,6 +207,47 @@ public enum Apps {
     }
 
     public static var frontmost: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
+
+    /// Apps with a window on screen, front to back. `display`: the screen in
+    /// the screenshot (global points); an app with no window on it is `elsewhere`.
+    public static func open(on display: CGRect?, limit: Int = 16) -> [ClientState.OpenApp] {
+        guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return []
+        }
+        var windows: [(pid: pid_t, bounds: CGRect)] = []
+        for w in info {
+            guard let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
+                let pid = w[kCGWindowOwnerPID as String] as? pid_t,
+                let b = w[kCGWindowBounds as String] as? [String: CGFloat]
+            else { continue }
+            windows.append((pid, CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)))
+        }
+        let own = ProcessInfo.processInfo.processIdentifier
+        var names: [pid_t: String] = [:]
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular && app.processIdentifier != own {
+            if let name = app.localizedName { names[app.processIdentifier] = name }
+        }
+        return list(windows: windows, names: names, display: display, limit: limit)
+    }
+
+    /// `windows` front to back; `names`: the apps that count (regular apps,
+    /// not this one). Panels and other slivers are not windows to switch to.
+    static func list(windows: [(pid: pid_t, bounds: CGRect)], names: [pid_t: String], display: CGRect?, limit: Int = 16) -> [ClientState.OpenApp] {
+        var order: [pid_t] = []
+        var count: [pid_t: Int] = [:]
+        var onDisplay: Set<pid_t> = []
+        for w in windows where w.bounds.width >= 80 && w.bounds.height >= 60 {
+            guard names[w.pid] != nil else { continue }
+            if count[w.pid] == nil { order.append(w.pid) }
+            count[w.pid, default: 0] += 1
+            if display.map({ $0.intersects(w.bounds) }) ?? true { onDisplay.insert(w.pid) }
+        }
+        return order.prefix(limit).compactMap { pid in
+            let name = (names[pid] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { return nil }
+            return ClientState.OpenApp(name: String(name.prefix(60)), windows: count[pid] ?? 1, elsewhere: !onDisplay.contains(pid))
+        }
+    }
 
     /// The app that owns the on-screen window under a global point.
     public static func pidAt(_ p: CGPoint, excluding: Set<pid_t> = []) -> pid_t? {
