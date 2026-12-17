@@ -117,9 +117,16 @@ def _reported_name(name: str) -> str:
     return _unside(normalize_key(k) or k)
 
 
+# A confirmation in a voice conversation, said aloud; and how a task ends
+# when the confirmation was not answered (declined, or the countdown ran out).
+NEEDS_OK = "This one needs your OK. Choose Now on the pill and I will do it."
+NO_OK = "it needed your OK and did not get one"
+
+
 class WireGate(SafetyGate):
     def __init__(self, session, decider):
         self.s = session
+        self.unanswered = False  # the last confirmation was not approved
         cfg = session.cfg
         live = session.mode != "dry-run"
         super().__init__(
@@ -168,6 +175,11 @@ class WireGate(SafetyGate):
         s = self.s
         key = uuid.uuid4().hex
         await s.label("Waiting for you")
+        if s.live is not None and getattr(s.live.backend, "silent", False):
+            # In a voice conversation nobody is watching for a pill that
+            # waits a few seconds and takes silence as no. The planner is the
+            # only voice this session has (a transcribing backend says nothing).
+            await s.say(NEEDS_OK)
         # A floor on the target names what the line lands on: `press space
         # (button "Delete selected")`, `press #2 (button "OK" in dialog ...)`.
         target = (
@@ -186,6 +198,7 @@ class WireGate(SafetyGate):
             countdown_s=60,
         )
         await s.label("Working")
+        self.unanswered = approved is not True
         return approved is True
 
     async def finalize(self, cmd, v):
@@ -550,6 +563,10 @@ class SessionBrain(Brain):
                 # planner why and let it try another way on the next turn.
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
+            elif not error and getattr(self.gate, "unanswered", False):
+                # Not a failure of the command: say what was missing, so the
+                # user (and the planner, on the next request) knows what to do.
+                self.killswitch.trigger(NO_OK)
             else:
                 self.killswitch.trigger("command failed or denied")
         elif cmd.verb == "note":
