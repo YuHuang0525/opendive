@@ -10,9 +10,9 @@ Safe to run again: a second run changes nothing. To take in Freefall's changes:
 
     git fetch upstream
     git switch -c upstream-renamed upstream/main
-    git show main-sayfall:scripts/rebrand.py | python3 -
+    git show main:scripts/rebrand.py | python3 -
     git commit -am "Freefall, renamed"
-    git switch main-sayfall && git merge upstream-renamed
+    git switch main && git merge upstream-renamed
 """
 
 from __future__ import annotations
