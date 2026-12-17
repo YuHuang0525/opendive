@@ -51,7 +51,7 @@ def mock_connection(monkeypatch, socket):
             model=["flux-general-en"],
             encoding=["linear16"],
             sample_rate=["24000"],
-            eot_threshold=["0.85"],  # a pause for thought is not the end of the sentence
+            eot_threshold=["0.8"],  # a pause for thought is not the end of the sentence
             eager_eot_threshold=["0.5"],
         )
         assert kwargs["additional_headers"] == {"Authorization": "Token mock-key"}

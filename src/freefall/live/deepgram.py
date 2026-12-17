@@ -33,10 +33,17 @@ RATE = 24000
 CHUNK_BYTES = RATE * 2 * 80 // 1000
 # How sure Flux must be that the speaker has finished. At its default (0.7) a
 # pause for thought ended the turn: "On the right side," went to the planner as
-# one request and "there's a game." as the next. 0.85 is the value Deepgram's
-# guide gives for a pipeline that calls tools. The early guess stays at 0.5, so
-# the head start (brain/head_start.py) still begins at the first pause.
-EOT_THRESHOLD = 0.85
+# one request and "there's a game." as the next. Measured with spoken test
+# sentences (macOS `say`, 4 runs each, Sonnet 5.5 planning, head start on),
+# from the end of speech to the first command:
+#   0.70  1.9 s   "Um, can you, (pause) open the calculator..." split at "Can you?"
+#   0.75  1.9 s   kept whole
+#   0.80  2.0 s   kept whole
+#   0.85  2.8 s   kept whole (Deepgram's value for pipelines that call tools)
+# 0.80 keeps a margin over the split without the wait 0.85 adds on a sentence
+# spoken straight through. The early guess stays at 0.5, so the head start
+# (brain/head_start.py) still begins at the first pause.
+EOT_THRESHOLD = 0.8
 EAGER_EOT_THRESHOLD = 0.5
 # Names Flux is told to expect (keyterm prompting). Without them "close Chrome"
 # came back as "close the room" and "Claude Desktop" as "clawed desktop".
