@@ -23,7 +23,7 @@ from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig
 from ..brain.head_start import HeadStart, HeadStartProvider
-from ..brain.prompt import BACKGROUND_HINT, CUT_SHORT, SPOKEN_HINT, VOICE_REPLY_HINT
+from ..brain.prompt import BACKGROUND_HINT, CUT_SHORT, KEEP_GOING_HINT, SPOKEN_HINT, VOICE_REPLY_HINT
 from ..commands import PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
@@ -998,6 +998,8 @@ class Session:
             b.hints.append(SPOKEN_HINT)
             if getattr(self.live.backend, "silent", False):
                 b.hints.append(VOICE_REPLY_HINT)
+            if not guide:
+                b.hints.append(KEEP_GOING_HINT)
         if planning and self.draw_notes:
             b.hints.extend(self.draw_notes)
             self.draw_notes = []
@@ -1050,6 +1052,12 @@ class Session:
         _ = self.history  # expire first
         self._history.append((self.clock.now(), self.mode, t.title[:300], outcome[:400], t.id in self.user_tasks))
         del self._history[:-TASK_HISTORY]
+
+    def extend_task(self, seconds):
+        """Give the running planner task `seconds` from now (a standing instruction)."""
+        limit = getattr(self, "_task_limit", None)
+        if limit is not None and not limit.expired():
+            limit.reschedule(asyncio.get_running_loop().time() + seconds)
 
     def heard_result(self, task_id, result):
         """How a task that came from the voice conversation ended. A task
@@ -1252,7 +1260,7 @@ class Session:
         try:
             await self.publish_tasks()
             await self.label("Thinking")
-            async with asyncio.timeout(self.cfg.max_seconds):
+            async with asyncio.timeout(self.cfg.max_seconds) as self._task_limit:
                 await self.fresh(allow_held=True)
                 self.planning = b
                 try:

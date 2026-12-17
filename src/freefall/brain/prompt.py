@@ -313,6 +313,21 @@ WHILE_WORKING = (
     "says now. If it adds a step, do that too. If it was not meant for you, ignore it and carry on."
 )
 HEARD_WHILE_WORKING = "heard while you were working on the line above"
+# A standing instruction ("when he replies, do what he says") is not one short
+# task. The planner declares it with a note that starts with these words; the
+# brain then lets the task run on and tells the user (server/dispatch.py).
+KEEP_GOING = "keep going:"
+KEEP_GOING_HINT = (
+    'A standing instruction asks you to keep doing something, or to act whenever something happens ("when he '
+    'replies, do what he says", "keep doing this until I say stop"). For one, and only for one, write '
+    f'note "{KEEP_GOING} <what you will keep doing>" as the first line of your first reply. That gives the task '
+    "many more turns, and the app tells the user you will keep going, so do not announce it yourself. Then work "
+    "in a loop: look, act, and when there is nothing to do yet write wait 4000 and look again. Do not write done "
+    "until the user tells you to stop or the job cannot go on, and say only what the user needs to hear. "
+    "An ordinary request is not a standing instruction: do it and write done."
+)
+KEEPING_ON = "I'll keep going until you say stop."
+KEEPING_ON_ZH = "我会一直做下去,直到你说停。"
 # With a voice path that only transcribes, nobody else answers the user.
 VOICE_REPLY_HINT = (
     'When it is a question for you, include a short direct reply with say "..." so the user gets it in the app. '

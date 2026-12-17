@@ -204,6 +204,9 @@ def test_recoverable_table_and_prompts():
     assert recoverable("background_focus: x", "drive") is None  # never in Drive: fail closed
     for mode in ("drive", "guide"):
         assert recoverable("no_target_app", mode) is None
+    # Drive recovers from one refusal: an `open` that found nothing touched nothing.
+    assert "window title or the Dock" in recoverable("open_not_found", "drive")
+    assert recoverable("open_not_found", "guide") is None and recoverable("open_failed", "drive") is None
     for error in ("stale_target", "open_failed", "", None, "deny"):
         assert recoverable(error, "background") is None
     # The terminal runner has no open command: its prompt is unchanged.

@@ -117,6 +117,10 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # effort bills more reasoning tokens, so a cloned repo may not raise it.
         "reasoning_effort",
         "claude_effort",
+        "claude_thinking",
+        # More turns and minutes on the real pointer and keyboard.
+        "keep_going_turns",
+        "keep_going_seconds",
     }
 )
 
@@ -277,6 +281,17 @@ class Config:
     # anthropic: planner, how much Claude thinks per step: low, medium, high,
     # xhigh or max ("" = the model's default). Higher is slower and costs more.
     claude_effort: str = "low"
+    # anthropic: let Claude think before each step. Off, Sonnet 5.5 writes the
+    # first command about 0.3 s sooner (0.83 s against 1.13 s, 20 runs each, run
+    # back to back) and hit every single-click target either way. Only Sonnet 5.5
+    # has the switch; other models think as they always do.
+    claude_thinking: bool = False
+    # A standing instruction in a voice session ("when he replies, do what he
+    # says") may run this long once the planner declares it (brain/prompt.py,
+    # KEEP_GOING). Saying stop, or Esc twice, ends it sooner. Each turn is one
+    # planner request with a screenshot.
+    keep_going_turns: int = 60
+    keep_going_seconds: float = 600.0
     codex_effort: str = "low"  # reasoning effort per planner turn; "" = the model's default
 
     # Ollama: thinking is off by default so thinking models

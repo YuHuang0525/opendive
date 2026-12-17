@@ -1955,6 +1955,8 @@ class Brain:
     def _asked(self) -> bool:
         """This turn said something and did nothing else: no action, no wait,
         no pointing or inspecting, no done."""
+        if getattr(self, "standing", False):
+            return False  # telling the user how it is going is not the end of a standing task
         return "say" in self._turn_verbs and self._turn_verbs <= {"say", "note", "task"}
 
     def _repeats(self, cmd: Command) -> bool:

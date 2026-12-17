@@ -28,8 +28,19 @@ def takes_effort(model: str) -> bool:
     return version >= ((4, 5) if m[1] == "opus" else (4, 6))
 
 
+def skips_thinking(model: str, effort: str) -> bool:
+    """Whether thinking can be switched off for `model`. Sonnet 5.5 refuses
+    `disabled` and takes `between_tools` in its place, at effort high or below."""
+    return model.startswith("claude-sonnet-5-5") and effort not in ("xhigh", "max")
+
+
 def build_payload(
-    model: str, messages: list[Message], images: Sequence[Frame], max_tokens: int, effort: str = ""
+    model: str,
+    messages: list[Message],
+    images: Sequence[Frame],
+    max_tokens: int,
+    effort: str = "",
+    thinking: bool = True,
 ) -> dict:
     system = "\n\n".join(m.content for m in messages if m.role == "system")
     convo: list[dict] = []
@@ -50,6 +61,8 @@ def build_payload(
         payload["max_tokens"] = max(max_tokens, THINKING_ROOM)
         if effort:
             payload["output_config"] = {"effort": effort}
+    if not thinking and skips_thinking(model, effort):
+        payload["thinking"] = {"type": "between_tools"}
     if system:
         # The same on every turn of a task, unlike the screenshot after it: read
         # from the cache, it costs less and the reply starts sooner.
@@ -76,9 +89,10 @@ class AnthropicProvider:
     supports_images = True
     supports_audio_in = False
 
-    def __init__(self, model: str, api_key: str | None, base_url: str, effort: str = ""):
+    def __init__(self, model: str, api_key: str | None, base_url: str, effort: str = "", thinking: bool = True):
         self.model = model
         self.effort = effort
+        self.thinking = thinking
         self.name = f"anthropic:{model}"
         self._key = api_key
         self.base_url = base_url
@@ -96,7 +110,7 @@ class AnthropicProvider:
             raise ProviderError("no Anthropic API key (set ANTHROPIC_API_KEY)")
         self.timing = StreamTiming()
         headers = {"x-api-key": self._key, "anthropic-version": API_VERSION, "content-type": "application/json"}
-        payload = build_payload(self.model, messages, images, max_tokens, self.effort)
+        payload = build_payload(self.model, messages, images, max_tokens, self.effort, self.thinking)
         async for ev in sse_json(
             f"{self.base_url}/messages", headers=headers, payload=payload, timing=self.timing, base_url=self.base_url
         ):
@@ -132,4 +146,5 @@ class AnthropicProvider:
 
 def create(model: str, config) -> AnthropicProvider:
     effort = getattr(config, "claude_effort", "low")
-    return AnthropicProvider(model, config.api_key("anthropic"), config.base_url("anthropic"), effort)
+    thinking = getattr(config, "claude_thinking", False)
+    return AnthropicProvider(model, config.api_key("anthropic"), config.base_url("anthropic"), effort, thinking)

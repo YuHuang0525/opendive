@@ -12,6 +12,7 @@ from .. import draw
 from ..act.quartz import DryRunBackend
 from ..act.executor import Executor, ExecResult
 from ..brain.loop import STOPPED_BEFORE_SEND, Brain
+from ..brain.prompt import KEEP_GOING, KEEPING_ON, KEEPING_ON_ZH
 from ..clock import ActionTiming
 from ..commands import COORD_VERBS, ELEMENT_REF_VERBS, GUIDE_VERBS, MUTATING, Command, describe_command, parse_line
 from ..elements import _clean_text
@@ -379,6 +380,14 @@ RECOVERY_HINTS = {
     "does. Click it by its position, or type into it with type #N; if it really needs focus, say so with say "
     "and ask the user to switch to Drive mode.",
 }
+# The refusals Drive may recover from as well. `open` with a name that is not
+# on this Mac opened nothing and moved nothing, so the real pointer and
+# keyboard are where they were: "go back to the game" died on
+# open "Teamfight Tactics" when the game's window, under its own name, was on screen.
+DRIVE_RECOVERY_HINTS = {
+    "open_not_found": "no app or folder has that name on this computer. Use the exact name shown in its window "
+    "title or the Dock, or click its window or Dock icon in the screenshot.",
+}
 MAX_RECOVERIES = 2  # refusals in a row before the task stops
 FOCUS_REPORT_LAG_S = 1.2  # a client.state this long after a focus move reflects it
 
@@ -392,9 +401,12 @@ def _cmd_serial(cmd_id) -> int:
 
 def recoverable(error, mode):
     """The planner hint for a client refusal it may recover from, else None."""
-    if not isinstance(error, str) or mode not in ("background", "dry-run"):
+    if not isinstance(error, str):
         return None
-    return RECOVERY_HINTS.get(error.split(":")[0].strip())
+    code = error.split(":")[0].strip()
+    if mode == "drive":
+        return DRIVE_RECOVERY_HINTS.get(code)
+    return RECOVERY_HINTS.get(code) if mode in ("background", "dry-run") else None
 
 
 def client_to_session(at, frame):
@@ -417,6 +429,23 @@ class SessionBrain(Brain):
         if isinstance(self.executor, WireSink):
             self.executor.stopping = self._stopping
             self.executor.releasing = lambda: self._releasing
+
+    standing = False  # the planner declared a standing instruction (brain/prompt.py, KEEP_GOING)
+
+    async def keep_going(self) -> None:
+        """Let this task run on: more turns, more minutes, and a sentence said
+        aloud so the user knows it has not finished. Only in a voice session
+        that told the planner how to ask (session.py adds KEEP_GOING_HINT),
+        where "stop" is always heard; never in Guide, which does not act."""
+        s = self.executor.s
+        if self.standing or s.live is None or not getattr(s.live.backend, "hands_over", False) or self.cfg.guide:
+            return
+        self.standing = True
+        self.cfg.max_turns = max(self.cfg.max_turns, s.cfg.keep_going_turns)
+        self.cfg.max_seconds = max(self.cfg.max_seconds, s.cfg.keep_going_seconds)
+        s.extend_task(s.cfg.keep_going_seconds)
+        chinese = any("\u4e00" <= c <= "\u9fff" for c in self.task)
+        await s.say(KEEPING_ON_ZH if chinese else KEEPING_ON)
 
     def frontmost_app(self):
         """The client's last report (client.state); None in Private mode when
@@ -579,6 +608,8 @@ class SessionBrain(Brain):
                 self.killswitch.trigger("command failed or denied")
         elif cmd.verb == "note":
             await s.publish_tasks()
+            if cmd.args["text"].strip().lower().startswith(KEEP_GOING):
+                await self.keep_going()
         elif cmd.verb in MUTATING:
             self._recoveries = 0
             if self.recording is not None and timing.extra.get("verdict") in ("allow", "confirm"):

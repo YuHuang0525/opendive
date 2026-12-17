@@ -96,6 +96,19 @@ def test_claude_effort_is_sent_only_to_models_that_take_it(model, effort):
     assert "output_config" not in anthropic.build_payload(model, [Message("user", "hi")], [], 600, "")
 
 
+def test_only_sonnet_5_5_is_asked_to_answer_without_thinking_first():
+    def body(model, effort="low", thinking=False):
+        return anthropic.build_payload(model, [Message("user", "hi")], [], 600, effort, thinking)
+
+    assert body("claude-sonnet-5-5")["thinking"] == {"type": "between_tools"}
+    assert "thinking" not in body("claude-sonnet-5-5", thinking=True)
+    # It is refused above effort high, and no other model has the switch.
+    assert "thinking" not in body("claude-sonnet-5-5", effort="max")
+    for model in ("claude-opus-5-5", "claude-haiku-5-5", "claude-sonnet-5", "my-proxy-model"):
+        assert "thinking" not in body(model)
+    assert anthropic.create("claude-sonnet-5-5", Config()).thinking is False  # the default: quick
+
+
 @pytest.mark.parametrize(
     "delta, says",
     [
