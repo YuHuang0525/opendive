@@ -1,0 +1,642 @@
+[
+ {
+  "setup": "before",
+  "request": 0,
+  "handed": [
+   "Work out 12 times 7 on the calculator"
+  ],
+  "missed": 0,
+  "connect": 1850,
+  "words": 871,
+  "handed_over": 1714,
+  "first_command": 5650,
+  "said": " On it, pulling that up now.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 503 473",
+   "click 598 473",
+   "click 788 378",
+   "click 503 283",
+   "click 693 568",
+   "done \"Calculated 12 \u00d7 7 = 84\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 1017,
+  "words": 871,
+  "handed_over": 2033,
+  "first_command": 3803,
+  "said": " Sure, I'll run that quickly.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 500 472",
+   "click 596 472",
+   "click 786 378",
+   "click 500 281",
+   "click 691 567",
+   "done \"12 \u00d7 7 = 84\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 889,
+  "words": 845,
+  "handed_over": 2260,
+  "first_command": 2810,
+  "said": " On it.",
+  "guesses": [
+   [
+    948,
+    "Work out twelve times seven on the calculator"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 500 472",
+   "click 596 472",
+   "click 787 377",
+   "click 500 282",
+   "click 691 568",
+   "done \"12 times 7 equals 84.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "before",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 1044,
+  "words": 940,
+  "handed_over": 2368,
+  "first_command": 5987,
+  "said": " On it.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 692 282",
+   "click 787 568",
+   "click 596 376",
+   "click 691 568",
+   "done \"Added nine and five; result is 14\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 989,
+  "words": 965,
+  "handed_over": 1967,
+  "first_command": 3574,
+  "said": " On it.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 691 282",
+   "click 786 568",
+   "click 595 378",
+   "click 691 568",
+   "done \"9 + 5 = 14\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 1,
+  "connect": 913,
+  "words": 1046,
+  "handed_over": 1602,
+  "first_command": 3104,
+  "said": " Nine plus five equals fourteen.",
+  "guesses": [
+   [
+    853,
+    "Use the calculator to add nine and"
+   ],
+   [
+    1148,
+    "Use the calculator to add nine and five"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 691 282",
+   "click 786 567",
+   "click 595 377",
+   "click 691 567",
+   "done \"9 + 5 = 14\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "before",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 810,
+  "words": 907,
+  "handed_over": 1657,
+  "first_command": 4875,
+  "said": " On it\u2014opening the calculator now.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 500 471",
+   "click 596 471",
+   "click 787 376",
+   "click 500 281",
+   "click 691 566",
+   "done \"Calculated twelve times seven: 84\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 1036,
+  "words": 902,
+  "handed_over": 1708,
+  "first_command": 3305,
+  "said": " On it, getting that on the calculator now.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 500 473",
+   "click 596 473",
+   "click 786 378",
+   "click 500 282",
+   "click 691 567",
+   "done \"12 times 7 equals 84.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 0,
+  "handed": [
+   "Worked out twelve times seven on the calculator"
+  ],
+  "missed": 1,
+  "connect": 1109,
+  "words": 834,
+  "handed_over": 1831,
+  "first_command": 2761,
+  "said": " That's eighty-four.",
+  "guesses": [
+   [
+    937,
+    "Worked out twelve times seven on the calculator"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 500 472",
+   "click 596 472",
+   "click 786 377",
+   "click 500 281",
+   "click 691 567",
+   "done \"Calculated 12 times 7: 84.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "before",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 1,
+  "connect": 1121,
+  "words": 774,
+  "handed_over": 1918,
+  "first_command": 4994,
+  "said": " Sure\u2014one sec.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 691 283",
+   "click 788 568",
+   "click 596 378",
+   "click 691 568",
+   "done \"Added nine and five; result is 14\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 1057,
+  "words": 961,
+  "handed_over": 1789,
+  "first_command": 3422,
+  "said": " Got it.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 692 282",
+   "click 787 568",
+   "click 596 378",
+   "click 691 568",
+   "done \"Added nine and five: 14.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 846,
+  "words": 801,
+  "handed_over": 1804,
+  "first_command": 3169,
+  "said": " On it.",
+  "guesses": [
+   [
+    905,
+    "Use the calculator to add nine and five"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 691 283",
+   "click 786 568",
+   "click 596 378",
+   "click 691 568",
+   "done \"9 + 5 = 14\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "before",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 935,
+  "words": 814,
+  "handed_over": 1197,
+  "first_command": 4736,
+  "said": " On it.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 500 472",
+   "click 596 472",
+   "click 787 378",
+   "click 500 282",
+   "click 691 568",
+   "done \"Calculated 12 \u00d7 7 = 84\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 1027,
+  "words": 898,
+  "handed_over": 1829,
+  "first_command": 3611,
+  "said": " Sure, I'll punch that in.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 502 472",
+   "click 596 472",
+   "click 787 378",
+   "click 502 283",
+   "click 691 568",
+   "done \"12 \u00d7 7 = 84\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 936,
+  "words": 910,
+  "handed_over": 2053,
+  "first_command": 2721,
+  "said": " Sure, I'll punch that in.",
+  "guesses": [
+   [
+    1011,
+    "Work out twelve times seven on the calculator"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 500 472",
+   "click 596 472",
+   "click 787 377",
+   "click 500 282",
+   "click 691 567",
+   "done \"12 \u00d7 7 = 84\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "before",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 932,
+  "words": 865,
+  "handed_over": 1873,
+  "first_command": 5294,
+  "said": " On it. I'll use the calculator for that sum.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 693 283 left",
+   "click 787 568 left",
+   "click 598 378 left",
+   "click 692 568 left",
+   "done \"Calculated nine plus five\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 1609,
+  "words": 1023,
+  "handed_over": 2309,
+  "first_command": 4537,
+  "said": " Okay, I'll use the calculator.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 691 283",
+   "click 786 568",
+   "click 596 378",
+   "click 691 568",
+   "done \"Added nine and five: 14.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 937,
+  "words": 1053,
+  "handed_over": 1683,
+  "first_command": 3153,
+  "said": " Sure, I'll use the calculator for that.",
+  "guesses": [
+   [
+    852,
+    "Use the calculator to add nine and"
+   ],
+   [
+    1154,
+    "Use the calculator to add nine and five"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 691 282",
+   "click 786 568",
+   "click 596 378",
+   "click 691 568",
+   "done \"9 + 5 = 14\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "before",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 1016,
+  "words": 834,
+  "handed_over": 1656,
+  "first_command": 5917,
+  "said": " Got it \u2014I'll pull up the calculator and do that.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 501 472 left",
+   "click 596 472 left",
+   "click 787 377 left",
+   "click 501 282 left",
+   "click 691 568 left",
+   "done \"Calculated twelve times seven: 84\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 0,
+  "handed": [
+   "Work out twelve times seven on the calculator"
+  ],
+  "missed": 0,
+  "connect": 974,
+  "words": 799,
+  "handed_over": 1424,
+  "first_command": 3071,
+  "said": " Sure, I\u2019m bringing it up now.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 500 472",
+   "click 596 472",
+   "click 786 377",
+   "click 500 282",
+   "click 691 567",
+   "done \"12 times 7 equals 84.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 0,
+  "handed": [
+   "Work out 12 times 7 on the calculator"
+  ],
+  "missed": 1,
+  "connect": 957,
+  "words": 785,
+  "handed_over": 2370,
+  "first_command": 2523,
+  "said": " Sure, I'll pop that",
+  "guesses": [
+   [
+    934,
+    "Work out 12 times 7 on the calculator"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 501 471",
+   "click 596 471",
+   "click 786 377",
+   "click 501 282",
+   "click 691 567",
+   "done \"12 times 7 is 84.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "before",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 945,
+  "words": 968,
+  "handed_over": 1544,
+  "first_command": 5591,
+  "said": " On it.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 691 281",
+   "click 787 566",
+   "click 596 376",
+   "click 691 566",
+   "done \"Added nine and five; result is 14\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 957,
+  "words": 959,
+  "handed_over": 1502,
+  "first_command": 3546,
+  "said": " On it, one moment.",
+  "guesses": [],
+  "hit": null,
+  "lines": [
+   "click 691 282",
+   "click 786 567",
+   "click 596 377",
+   "click 691 567",
+   "done \"Added nine and five: 14.\""
+  ],
+  "correct": true,
+  "errors": []
+ },
+ {
+  "setup": "stream+head-start",
+  "request": 1,
+  "handed": [
+   "Use the calculator to add nine and five"
+  ],
+  "missed": 0,
+  "connect": 1121,
+  "words": 995,
+  "handed_over": 1980,
+  "first_command": 2717,
+  "said": " On it.",
+  "guesses": [
+   [
+    853,
+    "Use the calculator to add nine and"
+   ],
+   [
+    1096,
+    "Use the calculator to add nine and five"
+   ]
+  ],
+  "hit": true,
+  "lines": [
+   "click 691 282",
+   "click 787 568",
+   "click 596 377",
+   "click 691 568",
+   "done \"9 + 5 = 14\""
+  ],
+  "correct": true,
+  "errors": []
+ }
+]

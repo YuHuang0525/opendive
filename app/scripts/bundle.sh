@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build Freefall.app and FixtureApp.app into app/build/.
+# Build Sayfall.app and FixtureApp.app into app/build/.
 #
 #   scripts/bundle.sh                  release build, ad-hoc signature
 #   FREEFALL_CONFIG=debug scripts/bundle.sh debug build (faster, smaller disk use)
@@ -39,7 +39,7 @@ if [ -z "$SIGN_ID" ] && [ "${FREEFALL_LOCAL_SIGN:-0}" = 1 ]; then
   trap 'printf "%s\n" "$OLD_KCS" | set_keychains' EXIT
   SIGN_ID="$(scripts/local-identity.sh)"
   TIMESTAMP="--timestamp=none"
-  SIGN_KC="$HOME/Library/Keychains/freefall-signing.keychain-db"
+  SIGN_KC="$HOME/Library/Keychains/sayfall-signing.keychain-db"
   # codesign only finds identities on the user's keychain search list, so add
   # the signing keychain while this script runs; the trap puts the list back.
   printf '%s\n%s\n' "$OLD_KCS" "$SIGN_KC" | set_keychains
@@ -76,7 +76,7 @@ make_app() {
 }
 
 mkdir -p "$OUT"
-make_app "Freefall" FreefallApp Resources/Freefall-Info.plist Resources/Freefall.entitlements Resources/AppIcon.icns
+make_app "Sayfall" FreefallApp Resources/Sayfall-Info.plist Resources/Sayfall.entitlements Resources/AppIcon.icns
 make_app "FixtureApp" FixtureApp Resources/FixtureApp-Info.plist Resources/FixtureApp.entitlements
 # Headless client next to the apps, same signature.
 cp "$BIN/freefall-client" "$OUT/freefall-client"
@@ -86,8 +86,8 @@ else
   codesign --force --options runtime --sign - "$OUT/freefall-client"
 fi
 
-plutil -lint "$OUT/Freefall.app/Contents/Info.plist" "$OUT/FixtureApp.app/Contents/Info.plist" >/dev/null
-echo "==> done: $OUT/Freefall.app $OUT/FixtureApp.app $OUT/freefall-client"
+plutil -lint "$OUT/Sayfall.app/Contents/Info.plist" "$OUT/FixtureApp.app/Contents/Info.plist" >/dev/null
+echo "==> done: $OUT/Sayfall.app $OUT/FixtureApp.app $OUT/freefall-client"
 if [ -z "$SIGN_ID" ]; then
   echo "    ad-hoc signed; set FREEFALL_SIGN_ID to sign with a Developer ID (then notarize with xcrun notarytool)"
   echo "    rebuilding drops macOS permissions; FREEFALL_LOCAL_SIGN=1 (make app-stable) keeps them"

@@ -1,5 +1,5 @@
 // swift-tools-version: 6.0
-// Freefall macOS client. Builds with Command Line Tools only (no Xcode):
+// Sayfall macOS client. Builds with Command Line Tools only (no Xcode):
 //   swift build && swift test
 import Foundation
 import PackageDescription
@@ -37,7 +37,7 @@ let testSwift: [SwiftSetting] = v5 + (hasCLTTesting
 let testLink: [LinkerSetting] = hasCLTTesting ? [.unsafeFlags(["-F", cltFrameworks, "-Xlinker", "-rpath", "-Xlinker", cltFrameworks])] : []
 
 let package = Package(
-    name: "Freefall",
+    name: "Sayfall",
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "FreefallCore", targets: ["FreefallCore"]),

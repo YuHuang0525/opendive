@@ -162,7 +162,7 @@ import Testing
     func scratchDir() -> URL {
         // Inside the package build folder, never /tmp.
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent(".build/test-scratch/\(UUID().uuidString)/.freefall")
+            .deletingLastPathComponent().appendingPathComponent(".build/test-scratch/\(UUID().uuidString)/.sayfall")
         return root
     }
 

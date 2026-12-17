@@ -1,10 +1,10 @@
-"""Built-in updates: find, fetch and prove a newer Freefall release.
+"""Built-in updates: find, fetch and prove a newer Sayfall release.
 
 Nothing here runs on its own. The app (or `freefall update ...`) calls it only
 after the user asked: "Check for Updates..." or the opt-in daily check.
 
 What a check sends: one GET to the GitHub releases API with two headers,
-`Accept` and `User-Agent: Freefall-update-check`. No cookies, no auth, no
+`Accept` and `User-Agent: Sayfall-update-check`. No cookies, no auth, no
 body, no machine or user id. A download adds GETs for the signed manifest,
 its signature and the installer, all from the same public release.
 
@@ -42,8 +42,13 @@ from urllib.parse import urljoin, urlsplit
 
 # The public repo the releases come from. scripts/export_public.py rewrites
 # it to the repo named by --repo-url.
-FEED_REPO = "walidboulanouar/freefall"
-USER_AGENT = "Freefall-update-check"
+# Sayfall publishes no releases yet, so this is a placeholder that is never asked:
+# without a key in update_keys.json no request goes out. It must not name
+# Freefall's repo, whose releases would replace this app with the original.
+# To start publishing: set the repo, add the key, and set RELEASED.
+FEED_REPO = "OWNER/sayfall"
+RELEASED = False
+USER_AGENT = "Sayfall-update-check"
 TIMEOUT = 10.0  # seconds per connect and per read
 MANIFEST_NAME = "freefall-update.json"
 SIGNATURE_NAME = MANIFEST_NAME + ".sig"
@@ -294,7 +299,7 @@ def verify_signature(manifest: bytes, signature_b64: bytes, keys: list[bytes]) -
             return
         except InvalidSignature:
             continue
-    raise UpdateError("The update is not signed by Freefall's update key, so it was refused.")
+    raise UpdateError("The update is not signed by Sayfall's update key, so it was refused.")
 
 
 # ---------------------------------------------------------------- manifest
@@ -404,6 +409,11 @@ def pick_release(releases: list, current: tuple[int, int, int]) -> dict | None:
     return best
 
 
+def _releases_url(feed: Feed) -> str:
+    """The page the app may offer to open; "" while there is none."""
+    return feed.releases_page if RELEASED or feed.scheme == "http" else ""
+
+
 def check(
     current_version: str, platform: str | None = None, feed: Feed | None = None, timeout: float = TIMEOUT
 ) -> dict:
@@ -414,15 +424,14 @@ def check(
     feed = feed or default_feed()
     current = parse_version(current_version)
     platform = platform or platform_id()
-    base = {"current": current_version, "platform": platform, "releases_url": feed.releases_page}
+    base = {"current": current_version, "platform": platform, "releases_url": _releases_url(feed)}
     keys = load_keys(feed.keys_file)
     if not keys:
         # Nothing could be verified, so nothing is asked.
         return {
             **base,
             "status": "no_key",
-            "message": "This build has no update key, so it cannot verify updates. Download new versions "
-            "from the releases page.",
+            "message": "Sayfall has no downloads yet. To update, get the newest code and run `make app` again.",
         }
     found = _find(feed, current, platform, keys, timeout)
     if isinstance(found, dict):
@@ -438,7 +447,7 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         raise UpdateError("GitHub's answer was not readable. Try again later.") from None
     rel = pick_release(releases, current)
     if rel is None:
-        return {"status": "up_to_date", "message": "Freefall is up to date."}
+        return {"status": "up_to_date", "message": "Sayfall is up to date."}
     tag = rel["tag_name"]
     manifest_raw = fetch(feed, feed.asset_url(tag, MANIFEST_NAME), MAX_MANIFEST_BYTES, timeout=timeout)
     sig = fetch(feed, feed.asset_url(tag, SIGNATURE_NAME), MAX_SIGNATURE_BYTES, timeout=timeout)
@@ -453,7 +462,7 @@ def _find(feed: Feed, current: tuple[int, int, int], platform: str, keys: list[b
         return {
             "status": "no_build",
             "version": m.version,
-            "message": f"Freefall {m.version} has no build for this computer ({platform}).",
+            "message": f"Sayfall {m.version} has no build for this computer ({platform}).",
         }
     return Found(m, asset, feed.download_base + f"/{feed.repo}/releases/tag/{tag}")
 
@@ -552,7 +561,7 @@ def cmd_update(args) -> int:
             out = download(current, args.to, args.platform, progress=report)
     except UpdateError as exc:
         # The releases page, so the app can offer "View releases".
-        out = {"status": "error", "current": current, "error": str(exc), "releases_url": Feed().releases_page}
+        out = {"status": "error", "current": current, "error": str(exc), "releases_url": _releases_url(Feed())}
     if as_json:
         print(json.dumps(out, sort_keys=True))
     else:
@@ -568,8 +577,8 @@ def cmd_update(args) -> int:
 
 def _sentence(out: dict) -> str:
     if out["status"] == "downloaded":
-        return f"Freefall {out['version']} downloaded and verified: {out['path']}"
-    return f"Freefall {out['version']} is available (you have {out['current']}). Notes: {out['notes_url']}"
+        return f"Sayfall {out['version']} downloaded and verified: {out['path']}"
+    return f"Sayfall {out['version']} is available (you have {out['current']}). Notes: {out['notes_url']}"
 
 
 def _own_version() -> str:

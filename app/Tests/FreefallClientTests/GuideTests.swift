@@ -171,7 +171,7 @@ final class FakeSink: PCMSink {
         var escapes = 0
         tap.onEscape = { escapes += 1 }
         tap.handle(ObservedInput(kind: .keyDown, keyCode: 53, userData: 0, time: 1))
-        tap.handle(ObservedInput(kind: .keyDown, keyCode: 53, userData: Freefall.eventTag, time: 3))
+        tap.handle(ObservedInput(kind: .keyDown, keyCode: 53, userData: Sayfall.eventTag, time: 3))
         tap.handle(ObservedInput(kind: .keyDown, keyCode: 0, userData: 0, time: 5))
         #expect(escapes == 1)
     }

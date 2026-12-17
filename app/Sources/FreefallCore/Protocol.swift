@@ -119,9 +119,9 @@ public struct SessionCreate: Codable, Equatable, Sendable {
     /// "draw" (shapes, ink and the answer card), "draw.visible" (drawings are in the frames).
     public var capabilities: [String]?
 
-    public init(client: String = Freefall.clientName, displays: [DisplayInfo], mode: InputMode, inputBackend: String, targetApp: String? = nil,
+    public init(client: String = Sayfall.clientName, displays: [DisplayInfo], mode: InputMode, inputBackend: String, targetApp: String? = nil,
                 capture: CaptureMode = .defaultMode, confirmations: Bool = true,
-                capabilities: [String]? = Freefall.capabilities) {
+                capabilities: [String]? = Sayfall.capabilities) {
         self.client = client
         self.displays = displays
         self.modes = mode == .dryRun ? ["dry-run"] : ["dry-run", mode.rawValue]
@@ -139,8 +139,9 @@ public struct SessionCreate: Codable, Equatable, Sendable {
 /// Live backends the app may start. Untested ones (the Qwen Omni stub) and
 /// the offline fake stay reachable from `freefall-client` for development only.
 public enum LiveProviders {
-    public static let appDefault = "gemini-live:gemini-4-live"
-    public static let appVendors: Set<String> = ["gemini-live", "gemini", "openai-realtime", "realtime", "openai"]
+    /// Voice over WebRTC on the user's ChatGPT plan (src/freefall/live/chatgpt.py).
+    public static let appDefault = "chatgpt-live:"
+    public static let appVendors: Set<String> = ["chatgpt-live", "gemini-live", "gemini", "openai-realtime", "realtime", "openai"]
 
     /// `spec` when the app may use it, else the default.
     public static func forApp(_ spec: String?) -> String {
@@ -691,13 +692,13 @@ public struct ErrorEvent: Codable, Equatable, Sendable {
     }
 }
 
-public enum Freefall {
+public enum Sayfall {
     public static let version = "0.2.0"
-    public static let clientName = "Freefall.app/0.2"
-    /// Value put in kCGEventSourceUserData on every event Freefall posts, so the
+    public static let clientName = "Sayfall.app/0.2"
+    /// Value put in kCGEventSourceUserData on every event Sayfall posts, so the
     /// listen-only tap can tell agent input from user input. Same as the Python core.
     public static let eventTag: Int64 = 0x05C7_D1FE
-    public static let defaultBrainURL = "ws://127.0.0.1:8765/v1/session"
+    public static let defaultBrainURL = "ws://127.0.0.1:8785/v1/session"
     public static let capabilities = ["ax.query", "ax.elements", "live", "voice.out"]
     /// Instant commands that need no model or key (src/freefall/instant.py).
     public static let instantExamples = ["scroll down", "next tab", "zoom in", "open Safari", "again"]

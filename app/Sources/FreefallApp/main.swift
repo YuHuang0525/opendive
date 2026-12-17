@@ -5,14 +5,14 @@ import FreefallClient
 import FreefallCore
 import SwiftUI
 
-// Freefall: menu-bar app. The Drop lives on screen; this shell is the quiet
+// Sayfall: menu-bar app. The Drop lives on screen; this shell is the quiet
 // utility around it (popover, onboarding, settings, history).
 //
-//   Freefall.app                      normal launch
+//   Sayfall.app                      normal launch
 //   FreefallApp --shot popover|onboarding|settings|history [--theme light|dark] [--frame-file PATH]
 //                                     render one window with sample data for screenshots
 //                                     (no brain connection, no microphone, no prompts)
-//   Freefall --self-test DIR          onboarding to the Demo model and a dry run with the
+//   Sayfall --self-test DIR          onboarding to the Demo model and a dry run with the
 //                                     app's own brain, settings isolated (see SelfTest.swift)
 //   FreefallApp --render-onboarding DIR
 //                                     every onboarding screen to PNG (ImageRenderer, light
@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         updateItem.action = #selector(UpdateController.menuAction)
         appMenu.addItem(updateItem)
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Freefall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Sayfall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
         let editItem = NSMenuItem()
@@ -81,7 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.setAccessibilityLabel("Freefall")
+        item.button?.setAccessibilityLabel("Sayfall")
         statusItem = item
 
         popover.behavior = .transient
@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         show("onboarding")
     }
 
-    /// Opening Freefall again (Dock, Finder, Spotlight) opens the command box,
+    /// Opening Sayfall again (Dock, Finder, Spotlight) opens the command box,
     /// so it is reachable even when the menu-bar icon hides behind the notch.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !state.onboarded { show("onboarding") } else { openCommandBox() }
@@ -212,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var panelWatch: [NSObjectProtocol] = []
 
     /// The floating command box, on `screen` or else the screen the pointer
-    /// is on, sized for it and placed inside its visible frame. Freefall is
+    /// is on, sized for it and placed inside its visible frame. Sayfall is
     /// made the active app first, so typing and Esc go to the box even when
     /// it opens from a menu-bar click (or the popover fallback) while
     /// another app is in front.
@@ -232,14 +232,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         host.view.setFrameSize(host.preferredContentSize)  // placed from its real size, as the popover
         let p = NSPanel(contentViewController: host)
         p.styleMask = [.titled, .closable, .fullSizeContentView]
-        p.title = "Freefall"
+        p.title = "Sayfall"
         p.titleVisibility = .hidden
         p.titlebarAppearsTransparent = true
         p.level = .floating
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        p.setAccessibilityLabel("Freefall command box")
+        p.setAccessibilityLabel("Sayfall command box")
         p.setFrameOrigin(CommandBox.floatingOrigin(size: p.frame.size, visibleFrame: screen.visibleFrame))
         stopPanelWatch()
         let center = NotificationCenter.default
@@ -327,13 +327,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             b.imagePosition = .imageLeading
             b.title = " " + state.menuBarTitle
             b.toolTip = "\(state.sendingText). Hold \(state.companion.talk.display) to talk."
-            b.setAccessibilityLabel("Freefall\(word). \(state.sendingText)")
+            b.setAccessibilityLabel("Sayfall\(word). \(state.sendingText)")
         } else {
             item.length = NSStatusItem.squareLength
             b.title = ""
             b.imagePosition = .imageOnly
-            b.toolTip = "Freefall: hold \(state.companion.talk.display) to talk. Not sending anything."
-            b.setAccessibilityLabel("Freefall\(word)")
+            b.toolTip = "Sayfall: hold \(state.companion.talk.display) to talk. Not sending anything."
+            b.setAccessibilityLabel("Sayfall\(word)")
         }
     }
 
@@ -363,7 +363,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             check.isEnabled = u.menuEnabled
             m.addItem(check)
             if let old = u.installer.rollbackVersion {
-                let back = NSMenuItem(title: "Go back to Freefall \(old)…", action: #selector(UpdateController.rollbackAction),
+                let back = NSMenuItem(title: "Go back to Sayfall \(old)…", action: #selector(UpdateController.rollbackAction),
                                       keyEquivalent: "")
                 back.target = u
                 m.addItem(back)
@@ -373,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsWindow), keyEquivalent: ",")
         settings.target = self
         m.addItem(settings)
-        m.addItem(withTitle: "Quit Freefall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        m.addItem(withTitle: "Quit Sayfall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return m
     }
 
@@ -409,7 +409,7 @@ enum AppWindows {
     static func make(_ name: String, state: AppState, onboardingDone: @escaping () -> Void = {}) -> NSWindow {
         let view: AnyView
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
-        var title = "Freefall"
+        var title = "Sayfall"
         switch name {
         case "onboarding":
             // A first run picks up where it left off (a relaunch for Screen
@@ -430,7 +430,7 @@ enum AppWindows {
             style.insert(.fullSizeContentView)
         case "disclosure":
             view = AnyView(DisclosureView(state: state, done: onboardingDone))
-            title = "What Freefall sends"
+            title = "What Sayfall sends"
         default:
             view = AnyView(PopoverView(state: state).background(.regularMaterial))
         }

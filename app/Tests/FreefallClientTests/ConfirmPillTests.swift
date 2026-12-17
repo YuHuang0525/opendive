@@ -7,7 +7,7 @@ import Testing
 import FreefallCore
 
 /// The confirmation pill never says yes on its own: Now has no Return shortcut,
-/// ignores the first 0.5 s, ignores input Freefall posted (tagged, or while
+/// ignores the first 0.5 s, ignores input Sayfall posted (tagged, or while
 /// the executor acts), and every approval is logged with its source. No
 /// event is posted: CGEvents are built only to read their fields.
 @Suite struct ConfirmPillTests {
@@ -41,7 +41,7 @@ import FreefallCore
     }
 
     @Test func inputFreefallPostedNeverApproves() {
-        for reason in ["the event was posted by Freefall", "Freefall was posting input"] {
+        for reason in ["the event was posted by Sayfall", "Sayfall was posting input"] {
             let (m, b) = model()
             b.t = 105
             b.injected = reason
@@ -85,7 +85,7 @@ import FreefallCore
         #expect(pill.contains(".keyboardShortcut(.cancelAction)"))
     }
 
-    // MARK: Freefall's own input
+    // MARK: Sayfall's own input
 
     @Test func theExecutorMarksTheTimeItActs() {
         let tracker = InjectedInput()
@@ -118,7 +118,7 @@ import FreefallCore
 
     @Test func ourTagIsRecognised() throws {
         let tagged = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: true))
-        tagged.setIntegerValueField(.eventSourceUserData, value: Freefall.eventTag)
+        tagged.setIntegerValueField(.eventSourceUserData, value: Sayfall.eventTag)
         let plain = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 36, keyDown: true))
         #expect(InjectedInput.isOurs(tagged))
         #expect(!InjectedInput.isOurs(plain))
@@ -131,8 +131,8 @@ import FreefallCore
                                          mouseCursorPosition: CGPoint(x: 10, y: 10), mouseButton: .left))
         for (type, event) in [(NSEvent.EventType.keyDown, key), (.leftMouseDown, click)] {
             #expect(!OverlayPanel.dropsInjected(type, event), "a user's \(type) goes through")
-            event.setIntegerValueField(.eventSourceUserData, value: Freefall.eventTag)
-            #expect(OverlayPanel.dropsInjected(type, event), "Freefall's own \(type) is dropped")
+            event.setIntegerValueField(.eventSourceUserData, value: Sayfall.eventTag)
+            #expect(OverlayPanel.dropsInjected(type, event), "Sayfall's own \(type) is dropped")
         }
         for type in [NSEvent.EventType.keyUp, .leftMouseUp, .rightMouseDown, .otherMouseUp, .flagsChanged] {
             #expect(OverlayPanel.dropsInjected(type, key))

@@ -147,7 +147,7 @@ def test_word_forms_trigger_the_name_floor(name):
 
 
 # Longer words that only start like a risk word, and labels that name a
-# folder or a state rather than an action. A false match here makes Freefall
+# folder or a state rather than an action. A false match here makes Sayfall
 # ask for ordinary clicks.
 @pytest.mark.parametrize(
     "text",

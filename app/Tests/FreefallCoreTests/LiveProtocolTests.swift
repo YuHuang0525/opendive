@@ -38,6 +38,9 @@ import Testing
         #expect(LiveProviders.forApp("dashscope:x") == LiveProviders.appDefault)
         #expect(LiveProviders.forApp("fake:fixture") == LiveProviders.appDefault)
         #expect(LiveProviders.forApp(nil) == LiveProviders.appDefault)
+        #expect(LiveProviders.forApp("chatgpt-live:") == "chatgpt-live:")
+        #expect(Disclosure.recipients(provider: "Anthropic", liveProvider: LiveProviders.appDefault, openAIKey: false)
+            == ["Anthropic", "OpenAI"])
         #expect(LiveProviders.forApp("openai-realtime:gpt-realtime-2.1") == "openai-realtime:gpt-realtime-2.1")
         #expect(LiveProviders.forApp("gemini-live:gemini-4-live") == "gemini-live:gemini-4-live")
     }

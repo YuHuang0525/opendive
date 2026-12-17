@@ -11,7 +11,7 @@ APP="$ROOT/app"
 PY="${PYTHON:-$ROOT/.venv/bin/python}"
 FREEFALL_CLIENT="$APP/.build/debug/freefall-client"
 LOG="${E2E_LOG:-$ROOT/.scratch/e2e-guide}"
-PORT="${E2E_PORT:-8799}"  # not the app's 8765
+PORT="${E2E_PORT:-8799}"  # not the app's 8785
 mkdir -p "$LOG"
 cleanup() {
   [ -n "${CLIENTPID:-}" ] && kill "$CLIENTPID" 2>/dev/null || true

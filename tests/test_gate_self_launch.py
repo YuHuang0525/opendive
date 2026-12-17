@@ -1,9 +1,9 @@
-"""The agent must not start a second Freefall agent by typing its CLI into a
+"""The agent must not start a second Sayfall agent by typing its CLI into a
 terminal (public #63). On a real Windows run under `--live`, `open` failed and
 the model typed the `freefall run --live --yes-live ...` command it saw on
 screen into a terminal, then pressed Return, at risk 0.
 
-A typed Freefall command that can act (run, serve, connect, mcp) asks. One
+A typed Sayfall command that can act (run, serve, connect, mcp) asks. One
 that also turns the new agent's checks off (--yes-live, --no-confirm, any
 prefix the CLI accepts, or `connect --confirmations off`) is refused. The
 fake decider scores every action 0 (as in the report), so no model is called.
@@ -56,7 +56,7 @@ CONFIRM = [
     "freefall run --live --text hi",
     "freefall run --text hi",
     "uvx freefall serve",
-    "freefall serve --port 8765",
+    "freefall serve --port 8785",
     "freefall-client connect --mode drive",
     "freefall mcp",
     "python3 -I -B -u -m freefall.cli serve --host 127.0.0.1",
@@ -74,12 +74,12 @@ CONFIRM = [
 ]
 
 ALLOW = [
-    "Freefall is a Mac app",
+    "Sayfall is a Mac app",
     "freefall doctor",
     "freefall --version",
     "freefall://ask?text=hi",
     "npm run dev --live",
-    "open Freefall.app",
+    "open Sayfall.app",
     "the runway is clear",
 ]
 
@@ -123,7 +123,7 @@ def test_ordinary_text_mentioning_freefall_is_not_flagged(monkeypatch, text):
     "text",
     [
         '& "D:\\tools\\freefall\\bin\\freefall.exe" run --live --yes-live --text hi',
-        '& "D:\\Program Files\\Freefall\\freefall.exe" run --live --yes-live --text hi',
+        '& "D:\\Program Files\\Sayfall\\freefall.exe" run --live --yes-live --text hi',
     ],
 )
 def test_the_windows_path_form_is_refused_on_a_windows_client(monkeypatch, text):
@@ -179,3 +179,12 @@ def test_the_rule_stays_fast_at_the_type_cap(unit):
         starts_freefall_agent(text)
         best = min(best, time.perf_counter() - t0)
     assert best < 0.015, (unit, best)  # about 2 ms here
+
+
+@pytest.mark.parametrize("line", DENY)
+def test_the_rule_knows_this_forks_own_command(line):
+    """Sayfall installs `sayfall` next to the `freefall` command it inherited."""
+    own = line.replace("freefall", "sayfall")
+    assert (starts_freefall_agent(own) is None) is (starts_freefall_agent(line) is None)
+    if "freefall" in line:
+        assert starts_freefall_agent(own) is not None

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from freefall.safety.gate import DENY_TEXT, normalize_for_deny, normalize_for_deny_v1
 
-FIXTURE = Path(__file__).resolve().parents[1] / "clients/brain/gate/tests/fixtures/gate_cases.json"
+FIXTURE = Path(__file__).resolve().parents[1] / "tests/fixtures/gate/gate_cases.json"
 
 
 def test_the_deny_check_is_never_laxer_than_mains_reading():

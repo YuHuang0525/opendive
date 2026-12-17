@@ -41,6 +41,7 @@ from ..commands import (
 )
 from ..decide import base as dq
 from ..decide.base import Decider
+from ..elements import ElementTable
 from ..open_links import SCHEME
 from ..providers.base import Message, Provider, ProviderError, unreadable_reply
 from ..redact import error_text
@@ -196,7 +197,7 @@ class BrainConfig:
     # The model sees its own drawings in the screenshots (the client lets
     # the drawing layer into capture). The prompt says which marks are its own.
     draw_visible: bool = False
-    # The Freefall app client runs the lines: it can `open "Name"` (prompt.py).
+    # The Sayfall app client runs the lines: it can `open "Name"` (prompt.py).
     app_client: bool = False
     # Background mode: input goes to one app's pid, so global shortcuts
     # (Spotlight, Start, the app switcher) never reach the system. They are
@@ -1671,31 +1672,11 @@ class Brain:
             or (self.frame_ready and frame is not None and not self.frame_ready(frame))
         )
 
-    async def _turn(self, turn: int) -> tuple[int, bool]:
-        """Run one planner turn. Returns (#commands, stopped_early)."""
-        frames = self.ring.latest(self.cfg.frames_per_turn)
+    def _request(
+        self, frames: list[Frame], table: ElementTable | None, turn: int, tasks_summary: str | None = None
+    ) -> tuple[list[Message], list[Frame], str]:
+        """One turn's planner request: (messages, images, the context as logged)."""
         frame = frames[-1]
-        self.draw_budget.new_turn()
-        # The element table read for this frame (the client sends it just
-        # after the frame); none when the client sends no tables or its newest
-        # one is for another frame size.
-        self.table = await self.elements.wait_for(frame.seq, frame.width, frame.height) if self.elements else None
-        # A new turn: lines that move focus have run, and client_focus() reads
-        # their time against the client's reports instead.
-        self._client_stale = False
-        self._planned_held = set(self.gate.held)
-        self._plan_app = await self.front_bundle()
-        table = self.table
-        request_t = self.clock.now()
-        obs_t = max(frame.t, frame.meta.get("verified_t", frame.t))
-        # feedback clock: this request includes the frames that showed earlier effects
-        for t in self.timings:
-            if (
-                t.app_response_t is not None
-                and t.feedback_t is None
-                and t.extra.get("app_frame_seq", 1 << 30) <= frame.seq
-            ):
-                t.feedback_t = request_t
         if self.extra_images:
             # The number of full screenshots is only known on this turn.
             zooms = ". ".join(
@@ -1715,7 +1696,7 @@ class Brain:
             held=self.executor.held.describe(),
             confirmed=self.confirmed,
             feedback=self.feedback,
-            tasks_summary=self.tasks.summary(),
+            tasks_summary=self.tasks.summary() if tasks_summary is None else tasks_summary,
             notes=self.tasks.notes(a.id) if a and a.status != "done" else [],  # notes(None) includes every task
             transcript=self.transcript,
             cursor_px=cursor_px,
@@ -1747,6 +1728,50 @@ class Brain:
             draw_visible=self.cfg.draw_visible,
         )
         messages = [Message("system", prompt), Message("user", context)]
+        return messages, images, logged
+
+    async def first_request(self, task: str) -> tuple[list[Message], list[Frame]] | None:
+        """The request `run(task)` would send on its first turn if it started
+        now, without starting anything (brain/head_start.py). None when there
+        is no frame yet. Use a brain of its own: it is not run afterwards."""
+        frames = self.ring.latest(self.cfg.frames_per_turn)
+        if not frames:
+            return None
+        self.task = task
+        frame = frames[-1]
+        table = await self.elements.wait_for(frame.seq, frame.width, frame.height) if self.elements else None
+        waiting = self.tasks.summary()
+        # run() adds the task first; its number is not known yet (head_start.request_key).
+        summary = "\n".join(([] if waiting == "none" else [waiting]) + [f"#0 [active] {task}"])
+        messages, images, _ = self._request(frames, table, 1, summary)
+        return messages, images
+
+    async def _turn(self, turn: int) -> tuple[int, bool]:
+        """Run one planner turn. Returns (#commands, stopped_early)."""
+        frames = self.ring.latest(self.cfg.frames_per_turn)
+        frame = frames[-1]
+        self.draw_budget.new_turn()
+        # The element table read for this frame (the client sends it just
+        # after the frame); none when the client sends no tables or its newest
+        # one is for another frame size.
+        self.table = await self.elements.wait_for(frame.seq, frame.width, frame.height) if self.elements else None
+        # A new turn: lines that move focus have run, and client_focus() reads
+        # their time against the client's reports instead.
+        self._client_stale = False
+        self._planned_held = set(self.gate.held)
+        self._plan_app = await self.front_bundle()
+        table = self.table
+        request_t = self.clock.now()
+        obs_t = max(frame.t, frame.meta.get("verified_t", frame.t))
+        # feedback clock: this request includes the frames that showed earlier effects
+        for t in self.timings:
+            if (
+                t.app_response_t is not None
+                and t.feedback_t is None
+                and t.extra.get("app_frame_seq", 1 << 30) <= frame.seq
+            ):
+                t.feedback_t = request_t
+        messages, images, logged = self._request(frames, table, turn)
         self.print(
             f"turn {turn}: frame #{frame.seq} age {1000 * (request_t - obs_t):.0f} ms, "
             f"{frame.width}x{frame.height}, {len(frame.jpeg) // 1024} KB -> {self.provider.name}"

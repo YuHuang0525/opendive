@@ -1,5 +1,5 @@
 """Live mode: one always-on realtime session (voice + screen) that acts
-through Freefall line commands. See the Live mode section of the README."""
+through Sayfall line commands. See the Live mode section of the README."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__ = [
     "DEFAULT_LIVE",
 ]
 
-DEFAULT_LIVE = "gemini-live:gemini-4-live"
+DEFAULT_LIVE = "chatgpt-live:"
 LIVE_VENDORS = {
     "gemini-live": "gemini",
     "gemini": "gemini",
@@ -36,6 +36,7 @@ LIVE_VENDORS = {
     "qwen": "qwen",
     "qwen-omni": "qwen",
     "dashscope": "qwen",
+    "chatgpt-live": "chatgpt",
     "fake": "fake",
 }
 

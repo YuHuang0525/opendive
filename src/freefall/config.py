@@ -1,6 +1,6 @@
 """Typed configuration from TOML + environment + CLI overrides.
 
-Lookup order (later wins): defaults, ~/.config/freefall/config.toml,
+Lookup order (later wins): defaults, ~/.config/sayfall/config.toml,
 ./freefall.toml, environment (FREEFALL_*), CLI flags. The
 working-directory file may not set keys, endpoints or safety settings
 (CWD_CONFIG_UNTRUSTED).
@@ -63,7 +63,7 @@ FREEFALL_ENVS = {
 
 CWD_CONFIG = Path("freefall.toml")
 CONFIG_PATHS = [
-    Path.home() / ".config" / "freefall" / "config.toml",
+    Path.home() / ".config" / "sayfall" / "config.toml",
     CWD_CONFIG,
 ]
 # A config file in the working directory can ride along with a cloned repo.
@@ -100,6 +100,7 @@ CWD_CONFIG_UNTRUSTED = frozenset(
         # Live mode streams screen frames and the microphone to live_provider,
         # and sends screen crops to the grounder.
         "live_provider",
+        "head_start",
         "grounder",
         # Session logs and run records: a cloned repo must not turn logging on
         # or point it into a folder it controls, where it could be committed.
@@ -255,15 +256,23 @@ class Config:
     stt_early: str = "auto"
 
     # live mode (README: Live mode)
-    live_provider: str = "gemini-live:gemini-4-live"
+    live_provider: str = "chatgpt-live:"  # voice over WebRTC on the ChatGPT plan (live/chatgpt.py)
     grounder: str = "gemini-computer-use:gemini-3.5-flash-lite"  # "" = AX only
     live_silence_ms: int = 300  # end-of-speech silence before the live model answers
 
     # ChatGPT plan (provider "chatgpt:"): runs the user's own Codex CLI. Off
     # unless that provider is picked. "" = find a trusted `codex` in the usual
     # install folders, then absolute PATH folders; else an absolute path. Never
-    # installed or downloaded by Freefall, and never set by ./freefall.toml.
+    # installed or downloaded by Sayfall, and never set by ./freefall.toml.
     codex_bin: str = ""
+    # chatgpt: planner, stream command lines as text instead of one tool call, so
+    # the first one can run while the rest are still being written.
+    codex_stream: bool = True
+    # Voice through chatgpt-live: ask the planner as soon as the words settle and
+    # use the answer only if the confirmed request is identical
+    # (brain/head_start.py). It can send a screenshot for speech that turns out
+    # not to be a request.
+    head_start: bool = True
     codex_effort: str = "low"  # reasoning effort per planner turn; "" = the model's default
 
     # Ollama: thinking is off by default so thinking models
@@ -279,7 +288,7 @@ class Config:
     # storage
     runs_dir: str = "runs"
     log_sessions: bool = False  # serve: write one JSONL timing log per app session to runs_dir
-    data_dir: str = str(Path.home() / ".freefall")
+    data_dir: str = str(Path.home() / ".sayfall")
     # Per-app notes (data_dir/app-notes.json, `freefall notes`): sent to the
     # model only for the app they are written for. False: never sent. A
     # client can turn them off per session (session.create `app_notes: false`).

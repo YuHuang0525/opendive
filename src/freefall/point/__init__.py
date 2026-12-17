@@ -7,7 +7,7 @@ scroll). Each line goes through the safety gate and the client like any other.
 
     pointer = ""                          off (default)
     pointer = "dexter"                    dexter-server at FREEFALL_DEXTER_URL
-    pointer = "dexter:ws://host:8765/ws"  dexter-server at that URL
+    pointer = "dexter:ws://host:8785/ws"  dexter-server at that URL
 """
 
 from __future__ import annotations

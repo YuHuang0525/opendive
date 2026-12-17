@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Freefall design tokens. Every colour, font,
+/// Sayfall design tokens. Every colour, font,
 /// radius, spring and timing used by the overlay and the app comes from here.
 public enum Theme {
     /// Light/dark colour from two hex values (alpha optional).

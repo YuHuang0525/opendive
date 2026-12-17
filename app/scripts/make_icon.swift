@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Generate Freefall's macOS AppIcon.icns from the brand Drop geometry.
+// Generate Sayfall's macOS AppIcon.icns: a speech bubble that points at where it clicks.
 // Usage: swift app/scripts/make_icon.swift [output.icns]
 import AppKit
 import CoreGraphics
@@ -75,10 +75,10 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
         options: []
     )
 
-    // Soft warm canopy ambient glow behind the Drop.
+    // Soft ambient glow behind the mark.
     let glowGrad = CGGradient(
         colorsSpace: cs,
-        colors: [color(0xFF6233, alpha: 0.34), color(0xFF6233, alpha: 0.10), color(0xFF6233, alpha: 0.0)] as CFArray,
+        colors: [color(0x6F63FF, alpha: 0.34), color(0x6F63FF, alpha: 0.10), color(0x6F63FF, alpha: 0.0)] as CFArray,
         locations: [0.0, 0.45, 1.0]
     )!
     let glowCenter = CGPoint(x: box.midX + box.width * 0.04, y: box.midY + box.height * 0.06)
@@ -97,67 +97,50 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
     ctx.setLineWidth(max(1.0, s * 0.008))
     ctx.strokePath()
 
-    // Official Freefall DropShape geometry (28x28 box: tip (3,3), tangent (18.43,7.34), circle (16,16) r=9).
-    let dropBoxSize = box.width * 0.72
-    let dropOrigin = CGPoint(
-        x: box.midX - dropBoxSize * 0.50,
-        y: box.midY - dropBoxSize * 0.50
-    )
-    let k = dropBoxSize / 28.0
-    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-        CGPoint(x: dropOrigin.x + x * k, y: dropOrigin.y + y * k)
-    }
+    // The mark: a speech bubble whose tail falls to the spot where the click
+    // lands, with the voice as three bars inside it. 28 x 28 box, y down.
+    let markSize = box.width * 0.74
+    let origin = CGPoint(x: box.midX - markSize / 2, y: box.midY - markSize / 2)
+    let k = markSize / 28.0
+    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: origin.x + x * k, y: origin.y + y * k) }
 
-    let dropPath = CGMutablePath()
-    dropPath.move(to: pt(3, 3))
-    dropPath.addLine(to: pt(18.43, 7.34))
-    let c = pt(16, 16)
-    let a0 = atan2(7.34 - 16.0, 18.43 - 16.0)
-    let a1 = atan2(18.43 - 16.0, 7.34 - 16.0)
-    dropPath.addArc(center: c, radius: 9.0 * k, startAngle: a0, endAngle: a1, clockwise: false)
-    dropPath.closeSubpath()
+    let bubble = CGMutablePath()
+    let (l, r, t, b, c): (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = (3, 25, 3.6, 18.6, 5.4)
+    bubble.move(to: pt(l + c, t))
+    bubble.addArc(tangent1End: pt(r, t), tangent2End: pt(r, b), radius: c * k)
+    bubble.addArc(tangent1End: pt(r, b), tangent2End: pt(l, b), radius: c * k)
+    bubble.addLine(to: pt(17.4, b))
+    bubble.addLine(to: pt(14, 24.6))
+    bubble.addLine(to: pt(10.6, b))
+    bubble.addArc(tangent1End: pt(l, b), tangent2End: pt(l, t), radius: c * k)
+    bubble.addArc(tangent1End: pt(l, t), tangent2End: pt(r, t), radius: c * k)
+    bubble.closeSubpath()
 
-    // Drop shadow under the Drop mark.
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.02), blur: s * 0.045, color: color(0xFF4514, alpha: 0.42))
-    ctx.addPath(dropPath)
-    ctx.setFillColor(color(0xFF6233))
+    ctx.setShadow(offset: CGSize(width: 0, height: -s * 0.02), blur: s * 0.045, color: color(0x5B5BFF, alpha: 0.45))
+    ctx.addPath(bubble)
+    ctx.setFillColor(color(0x7A6BFF))
     ctx.fillPath()
     ctx.restoreGState()
 
-    // Canopy gradient fill on the Drop.
     ctx.saveGState()
-    ctx.addPath(dropPath)
+    ctx.addPath(bubble)
     ctx.clip()
-    let dropGrad = CGGradient(
+    let fill = CGGradient(
         colorsSpace: cs,
-        colors: [color(0xFF9666), color(0xFF6233), color(0xDF4216)] as CFArray,
-        locations: [0.0, 0.52, 1.0]
+        colors: [color(0x9C8CFF), color(0x6F63FF), color(0x3F8CFF)] as CFArray,
+        locations: [0.0, 0.5, 1.0]
     )!
-    ctx.drawLinearGradient(
-        dropGrad,
-        start: pt(3, 3),
-        end: pt(23, 24),
-        options: []
-    )
-
-    // Signature tilted specular highlight pill (matching assets/freefall-logo-light.png).
-    ctx.saveGState()
-    let specCenter = pt(13.6, 13.8)
-    ctx.translateBy(x: specCenter.x, y: specCenter.y)
-    ctx.rotate(by: -CGFloat.pi / 4.0)
-    let specRect = CGRect(x: -4.2 * k, y: -2.4 * k, width: 8.4 * k, height: 4.8 * k)
-    ctx.setFillColor(color(0xFFFFFF, alpha: 0.34))
-    ctx.fillEllipse(in: specRect)
+    ctx.drawLinearGradient(fill, start: pt(3, 3), end: pt(25, 24), options: [.drawsAfterEndLocation])
     ctx.restoreGState()
 
-    ctx.restoreGState()  // unclip drop
-
-    // Subtle crisp edge around the Drop for legibility at 16px/32px.
-    ctx.addPath(dropPath)
-    ctx.setStrokeColor(color(0xFFFFFF, alpha: 0.25))
-    ctx.setLineWidth(max(0.75, s * 0.005))
-    ctx.strokePath()
+    ctx.setFillColor(color(0xFFFFFF, alpha: 0.96))
+    let half: CGFloat = 1.15
+    for (x, h) in [(8.6, 2.0), (14.0, 4.3), (19.4, 2.0)] as [(CGFloat, CGFloat)] {
+        let bar = CGRect(x: pt(x - half, 0).x, y: pt(0, 11.1 - h).y, width: 2 * half * k, height: 2 * h * k)
+        ctx.addPath(CGPath(roundedRect: bar, cornerWidth: half * k, cornerHeight: half * k, transform: nil))
+    }
+    ctx.fillPath()
 
     ctx.restoreGState()  // unclip squircle
     NSGraphicsContext.restoreGraphicsState()
@@ -165,7 +148,7 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
 }
 
 let fm = FileManager.default
-let tmpDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("Freefall-\(ProcessInfo.processInfo.processIdentifier).iconset")
+let tmpDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("Sayfall-\(ProcessInfo.processInfo.processIdentifier).iconset")
 try? fm.removeItem(at: tmpDir)
 try fm.createDirectory(at: tmpDir, withIntermediateDirectories: true)
 

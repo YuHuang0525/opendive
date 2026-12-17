@@ -103,7 +103,7 @@ enum OnboardingRender {
     }
 
     static func run(to dir: String) -> Bool {
-        KeychainStore.service = "ai.freefall.onboarding-render"
+        KeychainStore.service = "app.sayfall.onboarding-render"
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         let out = URL(fileURLWithPath: dir)
@@ -144,5 +144,5 @@ enum OnboardingRender {
         return ok
     }
 
-    static let suite = "ai.freefall.app.onboarding-render"
+    static let suite = "app.sayfall.mac.onboarding-render"
 }

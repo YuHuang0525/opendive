@@ -119,7 +119,7 @@ public struct Shortcut: Codable, Equatable, Hashable, Sendable {
 
 /// What macOS itself holds on this Mac. With more than one keyboard input
 /// source, macOS switches the source on ⌃Space (and ⌃⌥Space), which is also
-/// Freefall's talk shortcut: holding it then changes the keyboard layout
+/// Sayfall's talk shortcut: holding it then changes the keyboard layout
 /// instead of talking. Pure: the caller reads the two preference values.
 public enum SystemShortcuts {
     /// The talk shortcut on a Mac where macOS holds ⌃Space: hold ⌃⇧Space.
@@ -269,7 +269,7 @@ public enum ShortcutRules {
         return t
     }()
 
-    /// Nil when `s` is fine. `other` is the other Freefall shortcut (talk vs stop).
+    /// Nil when `s` is fine. `other` is the other Sayfall shortcut (talk vs stop).
     public static func conflict(_ s: Shortcut, other: Shortcut? = nil) -> Conflict? {
         if s.keyCode == Shortcut.escapeKeyCode {
             return Conflict(message: "Esc is kept for stopping: Esc twice always stops everything.", blocking: true)
@@ -292,10 +292,10 @@ public enum ShortcutRules {
         !(conflict(s, other: other)?.blocking ?? false)
     }
 
-    /// The same rules against every other Freefall shortcut (talk, stop, open).
+    /// The same rules against every other Sayfall shortcut (talk, stop, open).
     public static func conflict(_ s: Shortcut, others: [Shortcut]) -> Conflict? {
         if s.keyCode != Shortcut.escapeKeyCode, others.contains(s) {
-            return Conflict(message: "\(s.display) is already a Freefall shortcut. Each one needs its own keys.", blocking: true)
+            return Conflict(message: "\(s.display) is already a Sayfall shortcut. Each one needs its own keys.", blocking: true)
         }
         return conflict(s, other: nil)
     }

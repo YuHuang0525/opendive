@@ -2,7 +2,7 @@ import AppKit
 import FreefallClient
 import FreefallCore
 
-// freefall-client: headless Freefall client. Same stack as the app, no menu-bar UI.
+// freefall-client: headless Sayfall client. Same stack as the app, no menu-bar UI.
 //
 //   freefall-client connect [--brain URL] [--mode background|dry-run|drive|guide] [--target-app NAME] [--capture screen|app]
 //               [--confirmations on|off] [--fps 4] [--text "task"] [--overlay] [--drive-consent] [--once SECONDS]

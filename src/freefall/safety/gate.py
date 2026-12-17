@@ -2,7 +2,7 @@
 
 Order of checks:
 1. Hard deny rules (dangerous shell text, typing into a terminal like `sudo`,
-   a typed Freefall agent with its checks off). Typing a Freefall command
+   a typed Sayfall agent with its checks off). Typing a Sayfall command
    that starts an agent asks.
 2. Always-confirm rules (key combos that delete files, quit an app or close
    a window or tab, send shortcuts, typed text with a line break: it presses Return mid-text, which can send
@@ -301,7 +301,7 @@ LINE_BREAKS = frozenset("\n\r\x03\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029")
 # The same set inside a regex character class.
 _BREAKS = "".join(re.escape(ch) for ch in sorted(LINE_BREAKS))
 
-# Typing a command that starts another Freefall agent (public #63: under
+# Typing a command that starts another Sayfall agent (public #63: under
 # --live the model retyped a `freefall run --live --yes-live ...` it saw on
 # screen into a terminal and pressed Return, at risk 0). Such a command asks;
 # one that also turns the new agent's checks off is refused. Versions before
@@ -313,9 +313,9 @@ _FREEFALL_AGENT = re.compile(
     rf"""(?:\A|(?<=[\s;&|(`'"{_BREAKS}]))
         (?:
             (?:[\w.~:%$-]*[\\/])*(?:python[\d.]*|py)(?:\.exe)?['"]?(?:\s+-[\w.]+)*
-            \s+-m\s+(?:freefall|freefall)(?:\.cli)?
+            \s+-m\s+(?:freefall|sayfall)(?:\.cli)?
           | (?:(?:uvx|pipx\s+run|uv\s+(?:tool\s+)?run)\s+)?
-            (?:['"][^'"{_BREAKS}]*[\\/]|(?:[\w.~:%$-]*[\\/])*)(?:freefall|freefall)(?:-client)?(?:\.exe)?['"]?
+            (?:['"][^'"{_BREAKS}]*[\\/]|(?:[\w.~:%$-]*[\\/])*)(?:freefall|sayfall)(?:-client)?(?:\.exe)?['"]?
         )
         \s+(?:run|serve|connect|mcp)\b""",
     re.I | re.X,
@@ -355,7 +355,7 @@ _CONTINUATION = re.compile(rf"\\[{_BREAKS}]")
 
 
 def starts_freefall_agent(text: str) -> str | None:
-    """'deny' when the text runs a Freefall agent with its checks off,
+    """'deny' when the text runs a Sayfall agent with its checks off,
     'confirm' when it runs one at all, else None."""
     found = None
     for t in dict.fromkeys(_CONTINUATION.sub("", v) for v in (text, normalize_for_deny(text))):
@@ -1398,9 +1398,9 @@ class SafetyGate:
             return Verdict("deny", "dangerous shell text")
         agent = starts_freefall_agent(text)
         if agent == "deny":
-            return Verdict("deny", "starts another Freefall agent with its checks off")
+            return Verdict("deny", "starts another Sayfall agent with its checks off")
         if agent == "confirm":
-            return Verdict("confirm", "starts another Freefall agent")
+            return Verdict("confirm", "starts another Sayfall agent")
         # A $'...' anywhere whose escape spells a letter or digit, as in
         # $'\x73'udo, asks, whatever the quoting around it. It catches what
         # the readings above may miss when escape codes spell the command;

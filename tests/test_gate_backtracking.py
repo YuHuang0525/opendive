@@ -1,6 +1,6 @@
 """The deny patterns stay linear on adversarial input (code-keeper, #321).
 
-Every prefix with every unit of clients/brain/gate/tests/fixtures/backtracking.json
+Every prefix with every unit of tests/fixtures/gate/backtracking.json
 (pieces of each alternative of the deny patterns) is repeated n times and to
 the 2,000-character `type` cap. A search must not grow faster than linear and
 must finish in a few ms at the cap. clients/brain/gate/tests/backtracking.rs
@@ -19,9 +19,7 @@ from pathlib import Path
 from freefall.safety import gate as g
 
 DATA = json.loads(
-    (Path(__file__).resolve().parents[1] / "clients/brain/gate/tests/fixtures/backtracking.json").read_text(
-        encoding="utf-8"
-    )
+    (Path(__file__).resolve().parents[1] / "tests/fixtures/gate/backtracking.json").read_text(encoding="utf-8")
 )
 CHECKS = {
     "deny": lambda t: g.DENY_TEXT.search(g.normalize_for_deny(t)),

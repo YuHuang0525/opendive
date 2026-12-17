@@ -143,7 +143,7 @@ import Testing
         // Every label pill makes room for the mark before its words.
         let plain = DrawMetrics.textSize("Save", font: DrawMetrics.labelFont, width: 280).width
         #expect(DrawMetrics.labelRect("Save", icon: nil, at: .zero).width == plain + 20 + DrawMetrics.markSpan)
-        // Note cards have the "Freefall" header line.
+        // Note cards have the "Sayfall" header line.
         let text = "Sends to the whole team."
         let body = DrawMetrics.textSize(text, font: DrawMetrics.cardFont, width: DrawMetrics.cardWidth - 36).height
         #expect(DrawMetrics.cardSize(text, icon: nil).height == body + 22 + DrawMetrics.cardHeader)

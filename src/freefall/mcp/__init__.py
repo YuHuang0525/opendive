@@ -1,4 +1,4 @@
-"""Freefall MCP tools. The app is the only live input backend."""
+"""Sayfall MCP tools. The app is the only live input backend."""
 
 import asyncio
 import hmac
@@ -78,7 +78,7 @@ class Bridge:
         return reader, writer, token
 
     async def call(self, op, **args):
-        path = socket_path(int(os.getenv("FREEFALL_PORT", "8765")))
+        path = socket_path(int(os.getenv("FREEFALL_PORT", "8785")))
         conn = None
         if sys.platform == "win32":
             conn = await self._open_windows(path)
@@ -111,7 +111,7 @@ class Bridge:
         return await self.local.call(op, **args)
 
 
-def build(bridge=None, host="127.0.0.1", port=8766, *, http=False):
+def build(bridge=None, host="127.0.0.1", port=8786, *, http=False):
     bridge = bridge or Bridge()
 
     @asynccontextmanager

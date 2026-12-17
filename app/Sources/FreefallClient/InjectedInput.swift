@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import FreefallCore
 
-/// Input Freefall posts itself, so nothing it posts can answer its own
-/// question (the confirmation pill): events carry `Freefall.eventTag`, and
+/// Input Sayfall posts itself, so nothing it posts can answer its own
+/// question (the confirmation pill): events carry `Sayfall.eventTag`, and
 /// the executor marks the time it spends acting, plus a short grace for
 /// events still in flight once it returns.
 public final class InjectedInput: @unchecked Sendable {
@@ -38,8 +38,8 @@ public final class InjectedInput: @unchecked Sendable {
         return active > 0 || clock() - lastEnd < Self.grace
     }
 
-    /// An event Freefall posted (kCGEventSourceUserData is its tag).
+    /// An event Sayfall posted (kCGEventSourceUserData is its tag).
     public static func isOurs(_ event: CGEvent?) -> Bool {
-        event?.getIntegerValueField(.eventSourceUserData) == Freefall.eventTag
+        event?.getIntegerValueField(.eventSourceUserData) == Sayfall.eventTag
     }
 }

@@ -23,7 +23,8 @@ from websockets.asyncio.server import unix_serve
 from freefall.cli import _key_vendor, chatgpt_plan_check
 from freefall.config import Config
 from freefall.providers import chatgpt, get_provider
-from freefall.providers.base import Message, ProviderError
+from freefall.brain.stream_guard import StreamGuard
+from freefall.providers.base import Delta, Message, ProviderError
 from freefall.server import Hub
 from freefall.server.session import HEADER
 from freefall.types import Frame
@@ -47,7 +48,7 @@ def _ignore_real_codex_install(monkeypatch):
 
 @pytest.fixture
 def codex(tmp_path, monkeypatch):
-    """A `codex` executable that is the stub, plus its JSONL log. Freefall gives
+    """A `codex` executable that is the stub, plus its JSONL log. Sayfall gives
     Codex a trimmed environment, so the stub's settings travel in a file the
     wrapper loads, not in environment variables."""
     if sys.platform == "win32":
@@ -76,7 +77,8 @@ def codex(tmp_path, monkeypatch):
 
 
 def provider_for(codex, **kw):
-    cfg = Config(provider="chatgpt:", codex_bin=codex.exe, data_dir=str(codex.home / "data"))
+    stream = kw.pop("codex_stream", False)  # the tool mode, unless a test asks for text
+    cfg = Config(provider="chatgpt:", codex_bin=codex.exe, codex_stream=stream, data_dir=str(codex.home / "data"))
     p = get_provider("chatgpt:", cfg)
     for k, v in kw.items():
         setattr(p, k, v)
@@ -748,11 +750,18 @@ async def send(ws, kind, **data):
     await ws.send(json.dumps(dict(type=kind, data=data)))
 
 
-def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
-    """The done check: speech-free text task -> Freefall brain -> chatgpt: provider ->
+@pytest.mark.parametrize("stream", [False, True])
+def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(stream, codex):
+    """The done check: speech-free text task -> Sayfall brain -> chatgpt: provider ->
     stub Codex app-server -> freefall_commands tool -> safety gate -> dry-run
     command for the FixtureApp client, acknowledged, task done."""
-    cfg = Config(provider="chatgpt:", decider="local", codex_bin=codex.exe, data_dir=str(codex.home / "data"))
+    cfg = Config(
+        provider="chatgpt:",
+        decider="local",
+        codex_bin=codex.exe,
+        codex_stream=stream,
+        data_dir=str(codex.home / "data"),
+    )
 
     async def run():
         hub = Hub(cfg)
@@ -803,8 +812,86 @@ def test_open_a_new_safari_tab_reaches_a_dry_run_action_on_fixture_app(codex):
     assert created.get("mode", "dry-run") == "dry-run"
     sent = [e["in"] for e in codex.entries() if "in" in e]
     tool_answers = [m for m in sent if "result" in m and "contentItems" in m["result"]]
-    assert len(tool_answers) == 1
+    assert len(tool_answers) == (0 if stream else 1)
     print(
         f"\nDONE CHECK: {len(cmds)} dry-run command(s) {[c['line'] for c in cmds]}, "
         f"{len(safety)} safety check(s) allow, final state {final['state']}"
     )
+
+
+def test_text_mode_streams_each_line_before_the_turn_ends(codex):
+    async def go():
+        p = provider_for(codex, codex_stream=True)
+        try:
+            return [c async for c in p.stream(MSGS, images=[FRAME])]
+        finally:
+            await chatgpt.close_all()
+
+    chunks = asyncio.run(go())
+    assert "".join(chunks).splitlines() == ["press cmd+t", 'done "opened a new Safari tab"']
+    assert len(chunks) > 3 and all(isinstance(c, Delta) for c in chunks)
+    start = next(e["in"] for e in codex.entries() if e.get("in", {}).get("method") == "thread/start")
+    assert start["params"]["dynamicTools"] == []
+    assert chatgpt.TOOL_NAME not in start["params"]["baseInstructions"]
+
+
+def _delta(text, item="a"):
+    return {"method": "item/agentMessage/delta", "params": {"threadId": "T", "itemId": item, "delta": text}}
+
+
+DONE = {"method": "turn/completed", "params": {"threadId": "T", "turn": {"id": "U", "status": "completed"}}}
+RETRY = {"method": "error", "params": {"threadId": "T", "willRetry": True, "error": {"message": "reset"}}}
+
+
+@pytest.mark.parametrize(
+    "sent, text, diverged",
+    [
+        # A second chat message never continues the first one's unfinished line.
+        ([_delta("click 1 2"), _delta("press a", "b")], "click 1 2\npress a\n", False),
+        # A retry writes the reply again: what already ran does not run twice.
+        ([_delta("click 1 2\npre"), RETRY, _delta("click 1 2\npress a\n", "b")], "click 1 2\npress a\n", False),
+        # A retry that writes something else is not mixed with the first try.
+        ([_delta("click 1 2\n"), RETRY, _delta("click 9 9\n", "b")], "click 1 2\n", True),
+    ],
+)
+def test_text_mode_runs_each_line_once(sent, text, diverged):
+    async def on_turn(t):
+        for m in [*sent, DONE]:
+            await t.from_codex.put(m)
+
+    async def consume(p):
+        p.stream_text = True
+        guard = StreamGuard()
+        return "".join([guard.feed(c) async for c in p.stream(MSGS)]), guard.diverged
+
+    (got, why), _ = run_memory(on_turn, consume)
+    assert got == text and (why is not None) is diverged
+
+
+@pytest.mark.parametrize(
+    "models, chosen, asked",
+    [([chatgpt.FAST_MODEL], "", chatgpt.FAST_MODEL), (["other"], "", None), ([], "mine", "mine")],
+)
+def test_text_mode_prefers_the_fast_model_when_the_plan_has_it(models, chosen, asked):
+    class Listing(MemoryTransport):
+        async def send(self, msg):
+            if msg.get("method") == "model/list":
+                await self.from_codex.put({"id": msg["id"], "result": {"data": [{"id": m} for m in models]}})
+            else:
+                await super().send(msg)
+
+    async def on_turn(t):
+        await t.from_codex.put(DONE)
+
+    async def go():
+        t = Listing()
+        peer = asyncio.create_task(fake_codex(t, on_turn))
+        p = chatgpt.ChatGPTProvider(chosen, argv=["codex"], transport_factory=lambda argv, cwd: t, stream_text=True)
+        try:
+            assert [c async for c in p.stream(MSGS)] == []
+            return next(m for m in t.sent if m.get("method") == "thread/start")["params"].get("model")
+        finally:
+            peer.cancel()
+            await chatgpt.close_all()
+
+    assert asyncio.run(go()) == asked

@@ -333,7 +333,7 @@ def test_http_auth(monkeypatch):
         app = build(http=True).streamable_http_app()
         async with (
             app.router.lifespan_context(app),
-            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8766") as c,
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8786") as c,
         ):
             auth = ("Authorization", "Bearer " + token)
             for headers in ([], [("Authorization", "Bearer wrong")], [auth, auth]):

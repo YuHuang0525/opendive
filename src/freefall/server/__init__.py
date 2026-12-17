@@ -1,8 +1,8 @@
 """WebSocket sessions and an owner-only local control channel.
 
-POSIX uses a unix socket in ~/.freefall (0700). Windows has no asyncio unix
+POSIX uses a unix socket in ~/.sayfall (0700). Windows has no asyncio unix
 server, so there the control channel is a loopback TCP port; its port and a
-random per-run token go to ~/.freefall/control-<port>.json, protected by the
+random per-run token go to ~/.sayfall/control-<port>.json, protected by the
 user profile's ACLs, and every request must carry that token.
 """
 
@@ -28,7 +28,7 @@ from .session import Session
 
 
 def socket_path(port):
-    directory = Path.home() / ".freefall"
+    directory = Path.home() / ".sayfall"
     if sys.platform == "win32":
         directory.mkdir(parents=True, exist_ok=True)
         return directory / f"control-{port}.json"
@@ -40,7 +40,7 @@ def socket_path(port):
         directory.chmod(0o700)
         info = directory.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise PermissionError("~/.freefall must be private (0700)")
+        raise PermissionError("~/.sayfall must be private (0700)")
     return directory / f"control-{port}.sock"
 
 

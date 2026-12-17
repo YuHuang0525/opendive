@@ -4,7 +4,7 @@ import FreefallClient
 import FreefallCore
 import SwiftUI
 
-/// `Freefall --self-test DIR`: proves this copy of the app works on this Mac,
+/// `Sayfall --self-test DIR`: proves this copy of the app works on this Mac,
 /// the way a first launch would, without touching the user's setup.
 ///
 /// It walks the onboarding to the model page, picks the Demo model the way
@@ -24,7 +24,7 @@ import SwiftUI
 /// window (rendered from the app's own views, not a screen capture). Exits 0
 /// when the dry run finished.
 enum SelfTest {
-    static let suite = "ai.freefall.app.selftest"
+    static let suite = "app.sayfall.mac.selftest"
     static var keep: [AnyObject] = []
     static var started = Date()
     static var result: [String: Any] = [:]
@@ -136,7 +136,7 @@ enum SelfTest {
     }
 
     /// A loopback port nobody listens on, so the test starts its own brain
-    /// even when another brain already runs on 8765.
+    /// even when another brain already runs on 8785.
     static func freePort() -> Int {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         defer { close(fd) }

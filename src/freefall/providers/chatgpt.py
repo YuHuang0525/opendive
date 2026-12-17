@@ -2,9 +2,9 @@
 
 `chatgpt:` runs the Codex CLI the user already installed and signed in with
 (`codex login`), in app-server mode over stdio (JSON-RPC, one JSON object per
-line). People with a ChatGPT plan can then run Freefall without an API key.
+line). People with a ChatGPT plan can then run Sayfall without an API key.
 
-What Freefall does and does not do here:
+What Sayfall does and does not do here:
 
 - It finds `codex` in the usual install folders, then absolute PATH folders
   (never empty, relative or current-folder entries), or takes an absolute
@@ -22,7 +22,7 @@ What Freefall does and does not do here:
   app-server must then report no MCP server on, or the provider stops), the sandbox is read-only, approvals are never
   granted, threads are ephemeral (not saved) and the working directory is an
   empty folder. The model gets exactly one tool, `freefall_commands`, which
-  hands Freefall command lines back.
+  hands Sayfall command lines back.
 - Lines from that tool are yielded as plain text, so they go through the same
   LineParser, safety gate and mode (dry-run, background, drive) as every other
   provider. If Codex starts any other tool, the turn is interrupted and the
@@ -54,9 +54,9 @@ MAX_LINES_PER_CALL = 24
 MAX_LINE_CHARS = 2000
 
 TOOL_DESCRIPTION = (
-    "Hand Freefall the next command lines to run on the user's Mac. Each string is one command in the "
-    'Freefall grammar from your instructions (for example: press cmd+t, click 412 230, type "hello", '
-    'done "summary"). Freefall checks every line with its safety gate before anything happens.'
+    "Hand Sayfall the next command lines to run on the user's Mac. Each string is one command in the "
+    'Sayfall grammar from your instructions (for example: press cmd+t, click 412 230, type "hello", '
+    'done "summary"). Sayfall checks every line with its safety gate before anything happens.'
 )
 TOOL_SPEC: dict[str, Any] = {
     "type": "function",
@@ -79,12 +79,26 @@ TOOL_SPEC: dict[str, Any] = {
 }
 
 TOOL_PREAMBLE = (
-    "You are running inside Freefall through the Codex CLI. You have exactly one tool, "
+    "You are running inside Sayfall through the Codex CLI. You have exactly one tool, "
     f"{TOOL_NAME}. Deliver this turn's command lines by calling {TOOL_NAME} once with all of them, "
     "then end your turn. Do not write the commands as chat text and do not use any other tool.\n\n"
 )
 
-# Codex features turned off for the Freefall process, when this Codex version
+# Text mode (`codex_stream`): no tool at all. Codex sends a tool call only when
+# all of its arguments are written, but chat text as it is written, so the first
+# command can run while the model is still writing the rest.
+TEXT_PREAMBLE = (
+    "You are running inside Sayfall through the Codex CLI. You have no tools. Your reply itself is read "
+    "line by line as command lines: write only command lines, one per line, with no preamble, no markdown "
+    "and no commentary, then end your turn.\n\n"
+)
+
+# The model text mode asks for when none is chosen and the plan has it: right on
+# every benchmark run, and its first command comes in about half the time of the
+# account's default model (benchmarks/webrtc/).
+FAST_MODEL = "gpt-6.1-terra"
+
+# Codex features turned off for the Sayfall process, when this Codex version
 # has them (an unknown `--disable` name makes Codex refuse to start).
 DISABLE_FEATURES = (
     "shell_tool",
@@ -112,7 +126,7 @@ DISABLE_FEATURES = (
 )
 # Fail closed: refuse to run a Codex that cannot turn these off.
 REQUIRED_DISABLED = ("shell_tool",)
-# Thread items a Freefall turn may contain. Anything else means Codex used a
+# Thread items a Sayfall turn may contain. Anything else means Codex used a
 # tool it should not have: the turn is interrupted and the step fails.
 ALLOWED_ITEMS = {"userMessage", "agentMessage", "reasoning", "plan", "dynamicToolCall", "contextCompaction"}
 _BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -121,7 +135,7 @@ _V2_APPROVALS = {"item/commandExecution/requestApproval", "item/fileChange/reque
 
 SIGN_IN_HINT = "Run `codex login` in Terminal and choose Sign in with ChatGPT."
 INSTALL_HINT = (
-    "Freefall could not find a trusted Codex CLI. Install it yourself (see developers.openai.com/codex), "
+    "Sayfall could not find a trusted Codex CLI. Install it yourself (see developers.openai.com/codex), "
     "run `codex login`, or set codex_bin / FREEFALL_CODEX_BIN to its absolute path."
 )
 
@@ -153,7 +167,7 @@ def ownership_issue() -> str | None:
     """Windows needs a native ownership check before we can trust a CLI."""
     if not hasattr(os, "getuid"):
         return (
-            "Freefall could not find a trusted Codex CLI because file ownership checks "
+            "Sayfall could not find a trusted Codex CLI because file ownership checks "
             "are unavailable on this platform. Choose another provider."
         )
     return None
@@ -316,7 +330,7 @@ def available_features(codex: str, run: Callable[..., Any] = _run) -> set[str]:
     return {line.split()[0] for line in r.stdout.splitlines() if line.strip()}
 
 
-MCP_LIST_FAILED = "could not list Codex MCP servers, so Freefall cannot turn them off"
+MCP_LIST_FAILED = "could not list Codex MCP servers, so Sayfall cannot turn them off"
 
 
 def mcp_server_names(codex: str, run: Callable[..., Any] = _run, flags: Sequence[str] = ()) -> list[str] | None:
@@ -348,7 +362,7 @@ def launch_argv(codex: str, run: Callable[..., Any] = _run) -> list[str]:
     missing = [f for f in REQUIRED_DISABLED if f not in features]
     if missing:
         raise ProviderError(
-            f"this Codex CLI cannot turn off {', '.join(missing)}, so Freefall will not run it. "
+            f"this Codex CLI cannot turn off {', '.join(missing)}, so Sayfall will not run it. "
             "Update Codex (`codex --version`) and try again."
         )
     flags = [x for f in DISABLE_FEATURES if f in features for x in ("--disable", f)]
@@ -359,7 +373,7 @@ def launch_argv(codex: str, run: Callable[..., Any] = _run) -> list[str]:
     for name in names:  # every server, also those already off: the override is what we can prove
         if not _BARE_KEY.match(name):
             raise ProviderError(
-                f"cannot turn off the Codex MCP server {name!r} for Freefall; rename or disable "
+                f"cannot turn off the Codex MCP server {name!r} for Sayfall; rename or disable "
                 "it in ~/.codex/config.toml"
             )
         argv += ["-c", f"mcp_servers.{name}.enabled=false"]
@@ -377,7 +391,7 @@ def disabled_mcp_servers(argv: Sequence[str]) -> set[str]:
 
 async def verify_no_mcp(client: "CodexClient", disabled: set[str]) -> None:
     """Ask the running app-server which MCP servers it has. Every one must be a
-    server Freefall turned off, with no tools. Anything else, or no answer,
+    server Sayfall turned off, with no tools. Anything else, or no answer,
     stops the provider before any thread starts (fail closed)."""
     cursor = None
     for _ in range(50):
@@ -388,7 +402,7 @@ async def verify_no_mcp(client: "CodexClient", disabled: set[str]) -> None:
             page = await client.request("mcpServerStatus/list", params, timeout=30)
         except ProviderError as exc:
             raise ProviderError(
-                f"could not confirm that Codex MCP servers are off ({exc}), so Freefall will not use this Codex"
+                f"could not confirm that Codex MCP servers are off ({exc}), so Sayfall will not use this Codex"
             ) from exc
         data = page.get("data") if isinstance(page, dict) else None
         if not isinstance(data, list):
@@ -397,7 +411,7 @@ async def verify_no_mcp(client: "CodexClient", disabled: set[str]) -> None:
             name = server.get("name") if isinstance(server, dict) else None
             if name not in disabled or server.get("tools"):
                 raise ProviderError(
-                    f"the Codex MCP server {name!r} is still on, so Freefall will not use this Codex. "
+                    f"the Codex MCP server {name!r} is still on, so Sayfall will not use this Codex. "
                     "Disable it in ~/.codex/config.toml"
                 )
         cursor = page.get("nextCursor")
@@ -536,7 +550,7 @@ class CodexClient:
         await self.request(
             "initialize",
             {
-                "clientInfo": {"name": "freefall", "title": "Freefall", "version": __version__},
+                "clientInfo": {"name": "sayfall", "title": "Sayfall", "version": __version__},
                 "capabilities": {"experimentalApi": True},  # needed for dynamicTools
             },
             timeout=30,
@@ -574,7 +588,7 @@ class CodexClient:
                 q.put_nowait(None)
 
     async def _refuse(self, msg: dict) -> None:
-        await self.reply(msg, error={"code": -32601, "message": "not supported by Freefall"})
+        await self.reply(msg, error={"code": -32601, "message": "not supported by Sayfall"})
 
     async def request(self, method: str, params: dict, timeout: float = 60) -> Any:
         if self.closed:
@@ -682,7 +696,9 @@ def split_lines(raw: Any) -> list[str]:
     return out[:MAX_LINES_PER_CALL]
 
 
-def build_input(messages: Sequence[Message], images: Sequence[Frame]) -> tuple[str, list[dict]]:
+def build_input(
+    messages: Sequence[Message], images: Sequence[Frame], preamble: str = TOOL_PREAMBLE
+) -> tuple[str, list[dict]]:
     """(instructions, turn input). Images go inline as data URLs, never to disk."""
     system = "\n\n".join(m.content for m in messages if m.role == "system" and m.content)
     convo = [m for m in messages if m.role != "system" and m.content]
@@ -694,7 +710,7 @@ def build_input(messages: Sequence[Message], images: Sequence[Frame]) -> tuple[s
     items.append(
         {"type": "text", "text": text or "Look at the screen and choose the next commands.", "text_elements": []}
     )
-    return TOOL_PREAMBLE + system, items
+    return preamble + system, items
 
 
 class ChatGPTProvider:
@@ -714,13 +730,16 @@ class ChatGPTProvider:
         argv: list[str] | None = None,
         transport_factory: Callable[[list[str], str | None], Transport] | None = None,
         turn_timeout_s: float = 90.0,
+        stream_text: bool = False,
     ):
+        self.stream_text = stream_text
         self.model = "" if model in ("", "default") else model
         self.name = f"chatgpt:{self.model or 'default'}"
         self.codex_bin = codex_bin
         self.workdir = workdir
         self.effort = effort
         self._argv = argv
+        self._fast: tuple[CodexClient, str] | None = None  # FAST_MODEL or "", for one app-server
         self._factory = transport_factory
         self.turn_timeout_s = turn_timeout_s
         self.timing = StreamTiming()
@@ -747,20 +766,34 @@ class ChatGPTProvider:
         failure here changes nothing: the first request reports it as before."""
         await self._client()
 
-    def _thread_params(self, instructions: str) -> dict:
+    async def _pick_model(self, client: CodexClient) -> str:
+        """The chosen model, else FAST_MODEL when text mode can have it, else
+        "" (the account's default)."""
+        if self.model or not self.stream_text:
+            return self.model
+        if self._fast is None or self._fast[0] is not client:
+            try:
+                listed = await client.request("model/list", {}, timeout=10)
+                ids = {m.get("id") for m in (listed or {}).get("data") or [] if isinstance(m, dict)}
+            except ProviderError:
+                ids = set()
+            self._fast = (client, FAST_MODEL if FAST_MODEL in ids else "")
+        return self._fast[1]
+
+    def _thread_params(self, instructions: str, model: str = "") -> dict:
         p: dict[str, Any] = {
             "baseInstructions": instructions,
             "sandbox": "read-only",
             "approvalPolicy": "never",
             "ephemeral": True,
-            "dynamicTools": [TOOL_SPEC],
+            "dynamicTools": [] if self.stream_text else [TOOL_SPEC],
             "config": {"web_search": "disabled"},
             "serviceName": "freefall",
         }
         if self.workdir:
             p["cwd"] = self.workdir
-        if self.model:
-            p["model"] = self.model
+        if model or self.model:
+            p["model"] = model or self.model
         return p
 
     async def stream(
@@ -773,8 +806,10 @@ class ChatGPTProvider:
     ) -> AsyncIterator[str]:
         self.timing = StreamTiming()
         client = await self._client()
-        instructions, items = build_input(messages, images)
-        started = await client.request("thread/start", self._thread_params(instructions))
+        instructions, items = build_input(messages, images, TEXT_PREAMBLE if self.stream_text else TOOL_PREAMBLE)
+        started = await client.request(
+            "thread/start", self._thread_params(instructions, await self._pick_model(client))
+        )
         thread_id = str(((started or {}).get("thread") or {}).get("id") or "")
         if not thread_id:
             raise ProviderError("Codex thread/start returned no thread id")
@@ -791,6 +826,9 @@ class ChatGPTProvider:
         calls_seen: set[str] = set()
         attempt = 0
         attempt_len = 0
+        # Text mode: the chat message being streamed, and whether its last line is complete.
+        message_id: Any = None
+        line_open = False
         try:
             turn_params: dict[str, Any] = {"threadId": thread_id, "input": items}
             if self.effort:
@@ -831,7 +869,7 @@ class ChatGPTProvider:
                                 "contentItems": [
                                     {
                                         "type": "inputText",
-                                        "text": f"Freefall received {len(lines)} line(s). Each one goes through its safety "
+                                        "text": f"Sayfall received {len(lines)} line(s). Each one goes through its safety "
                                         "gate; you will see the result in the next screenshot. End your turn now.",
                                     }
                                 ],
@@ -845,15 +883,26 @@ class ChatGPTProvider:
                         continue
                     await self._deny(client, msg)
                     raise ProviderError(
-                        f"Codex asked for {method or 'a tool'}, which Freefall does not allow; the step was stopped"
+                        f"Codex asked for {method or 'a tool'}, which Sayfall does not allow; the step was stopped"
                     )
                 if method == "item/started":
                     kind = (params.get("item") or {}).get("type")
                     tool = (params.get("item") or {}).get("tool")
                     if kind not in ALLOWED_ITEMS or (kind == "dynamicToolCall" and tool != TOOL_NAME):
                         raise ProviderError(
-                            f"Codex started a {kind} step, which Freefall does not allow; the step was stopped"
+                            f"Codex started a {kind} step, which Sayfall does not allow; the step was stopped"
                         )
+                elif method == "item/agentMessage/delta" and self.stream_text:
+                    part = str(params.get("delta") or "")
+                    if not part:
+                        continue
+                    if line_open and params.get("itemId") != message_id:
+                        part = "\n" + part  # a new message never continues the last one's line
+                    message_id = params.get("itemId")
+                    line_open = not part.endswith("\n")
+                    self.timing.mark_token()
+                    yield Delta(part, attempt_len, attempt)
+                    attempt_len += len(part)
                 elif method == "item/agentMessage/delta":
                     text.append(str(params.get("delta") or ""))
                 elif method == "thread/tokenUsage/updated":
@@ -872,6 +921,13 @@ class ChatGPTProvider:
                     # deliberate second "press tab" still runs; a call
                     # delivered twice is caught by its callId above.
                     text = []
+                    if self.stream_text:
+                        # Chat text is written again from the start: a new
+                        # attempt, so the brain's StreamGuard passes on only
+                        # what did not run, or stops a reply that disagrees.
+                        attempt += 1
+                        attempt_len = 0
+                        message_id, line_open = None, False
                 elif method == "turn/completed":
                     finished = True
                     t = params.get("turn") or {}
@@ -879,6 +935,8 @@ class ChatGPTProvider:
                         err = t.get("error") or {}
                         raise ProviderError(f"Codex turn failed: {str(err.get('message') or 'unknown')[:200]}")
                     break
+            if line_open:
+                yield Delta("\n", attempt_len, attempt)
             if not sent_lines and "".join(text).strip():
                 # The model wrote its lines as chat text: the parser and the
                 # safety gate decide what they are, as for any text provider.
@@ -908,14 +966,15 @@ class ChatGPTProvider:
         elif method in _V1_APPROVALS:
             await client.reply(msg, {"decision": "abort"})
         else:
-            await client.reply(msg, error={"code": -32601, "message": "not supported by Freefall"})
+            await client.reply(msg, error={"code": -32601, "message": "not supported by Sayfall"})
 
 
 def create(model: str, config: Any) -> ChatGPTProvider:
-    data_dir = Path(getattr(config, "data_dir", "") or Path.home() / ".freefall").expanduser()
+    data_dir = Path(getattr(config, "data_dir", "") or Path.home() / ".sayfall").expanduser()
     return ChatGPTProvider(
         model,
         codex_bin=find_codex(config),
         workdir=str(data_dir / "chatgpt-workdir"),
         effort=getattr(config, "codex_effort", "low"),
+        stream_text=getattr(config, "codex_stream", False) is True,
     )

@@ -1,10 +1,11 @@
 """A stand-in for the Codex CLI, for tests only. No model, no network.
 
-Speaks the parts of the CLI Freefall uses: `features list`, `login status`,
+Speaks the parts of the CLI Sayfall uses: `features list`, `login status`,
 `mcp list --json`, and `app-server` (JSON-RPC over stdio, one JSON object per
-line). It refuses to run unless Freefall's lockdown is on the wire: shell
+line). It refuses to run unless Sayfall's lockdown is on the wire: shell
 disabled on the command line, MCP servers disabled, and every thread
-read-only, never-approve, ephemeral, with exactly one dynamic tool.
+read-only, never-approve, ephemeral, with Sayfall's one dynamic tool or, when
+Sayfall streams its lines as text (codex_stream), no tool at all.
 
 Environment:
   CODEX_STUB_LOG    JSONL file: argv and every message received
@@ -128,14 +129,14 @@ def locked_down(p):
         p.get("sandbox") == "read-only"
         and p.get("approvalPolicy") == "never"
         and p.get("ephemeral") is True
-        and len(tools) == 1
-        and tools[0].get("name") == "freefall_commands"
+        and [t.get("name") for t in tools] in ([], ["freefall_commands"])
         and (p.get("config") or {}).get("web_search") == "disabled"
     )
 
 
 def serve():
     threads, turn_no, next_req = 0, 0, 1000
+    text_threads = set()  # threads without the tool: their lines come as chat text
     while True:
         msg = read()
         method, rid, params = msg.get("method"), msg.get("id"), msg.get("params") or {}
@@ -186,6 +187,8 @@ def serve():
                 continue
             threads += 1
             tid = f"thr_{threads}"
+            if not params.get("dynamicTools"):
+                text_threads.add(tid)
             out({"id": rid, "result": {"thread": {"id": tid}, "model": "stub-model", "sandbox": {"type": "readOnly"}}})
             out({"method": "thread/started", "params": {"thread": {"id": tid}}})
         elif method == "turn/start":
@@ -237,6 +240,11 @@ def serve():
             if MODE == "text":
                 for chunk in ["press cmd", "+t\n", 'done "typed as text"']:
                     out({"method": "item/agentMessage/delta", "params": {**base, "itemId": "a1", "delta": chunk}})
+            elif tid in text_threads:
+                reply = "\n".join(TURNS[min(turn_no - 1, len(TURNS) - 1)])
+                for i in range(0, len(reply), 7):  # chunks that split lines, like a real stream
+                    part = {"itemId": "a1", "delta": reply[i : i + 7]}
+                    out({"method": "item/agentMessage/delta", "params": {**base, **part}})
             else:
                 lines = TURNS[min(turn_no - 1, len(TURNS) - 1)]
                 next_req += 1
@@ -268,7 +276,7 @@ def serve():
                         },
                     }
                 )
-                while True:  # wait for Freefall's answer to the tool call
+                while True:  # wait for Sayfall's answer to the tool call
                     reply = read()
                     if reply.get("id") == next_req and "method" not in reply:
                         break

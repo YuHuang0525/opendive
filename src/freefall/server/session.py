@@ -22,7 +22,8 @@ from ..audio.early import EarlyTranscriber, early_enabled
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig
-from ..brain.prompt import BACKGROUND_HINT
+from ..brain.head_start import HeadStart, HeadStartProvider
+from ..brain.prompt import BACKGROUND_HINT, SPOKEN_HINT
 from ..commands import PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
@@ -278,6 +279,8 @@ class Session:
         self.warming = None  # the chosen provider getting ready (warm_provider)
         self.display = 0
         self.live = None
+        self.job_provider = None  # the planner of the newest task
+        self.head = None  # a planner request sent before its task is confirmed (brain/head_start.py)
         # Set from session.create: the app the client aims input at, if any.
         self.target_app = None
         # What the client's frames show: "screen" (the whole display, the
@@ -690,7 +693,7 @@ class Session:
                     self.drop_audio()
                     await self.audio_error(
                         f"Over {MAX_TALK_S} s. Say it in parts.",
-                        f"That push to talk ran past {MAX_TALK_S} s, the most Freefall transcribes at a "
+                        f"That push to talk ran past {MAX_TALK_S} s, the most Sayfall transcribes at a "
                         "time. Nothing was sent. Say it in shorter parts, or type it.",
                     )
                     return
@@ -923,6 +926,8 @@ class Session:
         )
         if planning and not self.local and self.mode == "background" and resolve_platform(self.platform) == "macos":
             b.hints.append(BACKGROUND_HINT)
+        if planning and self.live is not None and getattr(self.live.backend, "hands_over", False):
+            b.hints.append(SPOKEN_HINT)
         if planning and self.draw_notes:
             b.hints.extend(self.draw_notes)
             self.draw_notes = []
@@ -984,6 +989,36 @@ class Session:
             envs = self.cfg.key_envs.get(vendor) or [vendor.upper() + "_API_KEY"]
             raise MissingKey(vendor, envs[0])
 
+    async def prepare(self, text):
+        """Ask the planner now for a request that is not confirmed yet. Starts
+        nothing and shows nothing: start() uses the reply only if its own first
+        request is the same one (brain/head_start.py)."""
+        self.drop_head()
+        if self.turn_busy() or self.guard_tripped() or scripted(self.cfg.provider):
+            return False
+        if self.frame_hold() is not None or self.fresh_after is not None or self.ring.newest() is None:
+            return False  # the screen is not current: start() will wait for a fresh frame
+        front = self.state.get("frontmost_app")
+        app = self.target_app or (front if isinstance(front, str) else None)
+        if instant.match(text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, app=app):
+            return False  # runs without the planner
+        notes = self.draw_notes  # brain() hands these to one planner only: keep them for the real one
+        try:
+            b = self.brain(planning=True)
+        finally:
+            self.draw_notes = notes
+        request = await b.first_request(text)
+        if request is None or self.turn_busy():
+            return False
+        self.drop_head()
+        self.head = HeadStart(b.provider, text, *request, b.cfg.max_tokens)
+        return True
+
+    def drop_head(self):
+        head, self.head = self.head, None
+        if head is not None:
+            head.drop()
+
     async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False):
         """user=True only for tasks the user started in the app (typed, spoken,
         re-activated user task): their origin is "user" and the app may
@@ -1024,6 +1059,13 @@ class Session:
         except Exception:
             self.mode = previous
             raise
+        head, self.head = self.head, None
+        if head is not None:
+            if routine or key or provider or head.task != text:
+                head.drop()
+            else:
+                b.provider = HeadStartProvider(b.provider, head)
+        self.job_provider = b.provider
         t = self.tasks.activate(key) if key else self.tasks.add(text, activate=True)
         if self.telemetry:
             self.telemetry.event("task_start", task_id=t.id, mode=self.mode)
@@ -1206,6 +1248,7 @@ class Session:
 
     def start_instant(self, text, intent, mode=None, decider=None, user=False):
         """Run an instant command as a task of its own (src/freefall/instant.py)."""
+        self.drop_head()
         self.mode = mode or self.mode
         t = self.tasks.add(text, activate=True)
         if user:
@@ -1238,7 +1281,7 @@ class Session:
                     raise instant.InstantError(f"Nothing was done: the app stopped sending the screen ({why}).")
                 frame = self.ring.newest() or await self.ring.wait_first()
                 if frame is None:
-                    raise instant.InstantError("No screen frame yet: Freefall needs Screen Recording to act.")
+                    raise instant.InstantError("No screen frame yet: Sayfall needs Screen Recording to act.")
                 lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
                 await self.publish_tasks()
                 await b.raw(lines)
@@ -1372,6 +1415,7 @@ class Session:
 
     async def live_stop(self, notify=True, *, disconnected=False):
         agent, self.live = self.live, None
+        self.drop_head()
         if agent is None:
             return
         try:
@@ -1458,7 +1502,7 @@ class Session:
                 await self.label("Listening")
 
     async def insert_answer(self, text):
-        """Type an answer Freefall gave into the focused field: one `type`
+        """Type an answer Sayfall gave into the focused field: one `type`
         line through the same path as MCP act (safety gate, current mode,
         client acknowledgement). Runs as the session job so Stop cancels it."""
         if not isinstance(text, str):
@@ -1500,6 +1544,7 @@ class Session:
 
     async def stop(self, notify=True):
         self.stopping = True
+        self.drop_head()
         try:
             cancelled = []
             tools = []

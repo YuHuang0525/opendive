@@ -1,5 +1,5 @@
 """The always-on live session: one realtime model hears the user and watches
-the screen; its function calls become Freefall line commands.
+the screen; its function calls become Sayfall line commands.
 
     mic PCM ──────────────┐
     screen frames (≤fps) ─┼─> LiveBackend (Gemini Live / OpenAI Realtime / Qwen)
@@ -26,21 +26,24 @@ from typing import Any
 from PIL import Image, ImageChops
 
 from .. import draw
+from ..audio.utterance import is_stop
+from ..brain.head_start import spoken_words
+from ..brain.prompt import NOT_A_REQUEST
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
 from ..types import Frame, ToolSpec
 from .base import LiveBackend, LiveEvent, Usage
 from .resolve import Found, Resolver
 
-LIVE_PROMPT = f"""You are Freefall, a voice and screen assistant on the user's {"Windows PC" if sys.platform == "win32" else "Mac"}. You hear the user live and see their screen as a video (about one frame per second; the newest frame is the current screen).
+LIVE_PROMPT = f"""You are Sayfall, a voice and screen assistant on the user's {"Windows PC" if sys.platform == "win32" else "Mac"}. You hear the user live and see their screen as a video (about one frame per second; the newest frame is the current screen).
 
 Act with tools as soon as the request is clear, even mid-sentence; harmless steps need no permission. Keep spoken replies to a few words and never read out coordinates.
 
 Tools:
-- act(lines): run Freefall command lines in order, one per item:
+- act(lines): run Sayfall command lines in order, one per item:
     click @"target"    double @"target"    move @"target"    scroll @"target" 0 5
     type "text"        press enter         press {"ctrl" if sys.platform == "win32" else "cmd"}+a       wait 300
-  @"target" is a short description of a visible element ("search field", "Search button", "second result"); Freefall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
+  @"target" is a short description of a visible element ("search field", "Search button", "second result"); Sayfall locates it. A ref from find (@t1) also works. Never write pixel coordinates.
   To fill a field: click @"the field", then type "text", then press enter if it should submit.
 - find(target): check whether an element exists and where; returns a ref like t1.
 - check(question): yes/no question about the current screen, answered by a fast verifier. Use it to confirm an outcome instead of guessing.
@@ -55,10 +58,18 @@ If a tool fails, fix it or tell the user in a few words. If the user corrects yo
 
 ACT_LINE_LIMIT = 12
 
+# Head start (brain/head_start.py): the words have settled when the mic has been
+# quiet for QUIET_S and no new word has come for SETTLE_S. The last word reaches
+# us about 0.95 s after it is said (scripts/bench_webrtc.py, "words"); a shorter
+# QUIET_S asks the planner about half a sentence, which never matches.
+HEAD_START_QUIET_S = 0.95
+HEAD_START_SETTLE_S = 0.1
+HEAD_START_TRIES = 2  # planner requests one utterance may cost before it is confirmed
+
 TOOLS = [
     ToolSpec(
         "act",
-        'Run Freefall command lines in order (click @"target", type "text", press KEY, scroll, wait). Use @"description" or a find ref instead of coordinates.',
+        'Run Sayfall command lines in order (click @"target", type "text", press KEY, scroll, wait). Use @"description" or a find ref instead of coordinates.',
         {
             "type": "object",
             "properties": {
@@ -292,19 +303,21 @@ class LiveAgent:
         self.agent_text = ""
         self.user_text = ""
         self.closed = False
+        self._settling: asyncio.Task | None = None  # waits for the user's words to settle
+        self._guesses: list[str] = []  # requests this utterance gave a head start
 
     # ---------------------------------------------------------------- lifecycle
     async def start(self) -> None:
         await self.backend.connect(LIVE_PROMPT, TOOLS)
         self.metrics.started_t = self.s.clock.now()
-        self.loops = [
-            asyncio.create_task(self._events()),
-            asyncio.create_task(self._frames()),
-            asyncio.create_task(self._audio()),
-        ]
+        self.loops = [asyncio.create_task(self._events()), asyncio.create_task(self._audio())]
+        if getattr(self.backend, "wants_frames", True):
+            self.loops.append(asyncio.create_task(self._frames()))
 
     async def close(self) -> None:
         self.closed = True
+        if self._settling is not None:
+            self._settling.cancel()
         self.cancel_tools()
         # A provider disconnect initiates shutdown from the event loop task itself.
         others = [t for t in self.loops if t is not asyncio.current_task()]
@@ -450,6 +463,10 @@ class LiveAgent:
             self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
             self.trace.append({"t": round(s.clock.now(), 3), "user": self.user_text[-200:]})
             await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final)
+            if getattr(self.backend, "hands_over", False):
+                if self._settling is not None:
+                    self._settling.cancel()
+                self._settling = asyncio.create_task(self._settled(ev.final))
         elif ev.kind == "transcript_out":
             self.agent_text += ev.text
             await s.emit("live.transcript", role="agent", text=self.agent_text[-400:], final=False)
@@ -461,6 +478,7 @@ class LiveAgent:
             self.trace.append({"t": round(s.clock.now(), 3), "vad": "start" if ev.active else "end"})
             if ev.active:
                 self.user_text = ""
+                self._guesses = []
             await s.emit("live.activity", who="user", active=ev.active)
         elif ev.kind == "interrupted":
             # Discard the partial reply before either turn_complete or the next reply arrives.
@@ -476,6 +494,35 @@ class LiveAgent:
             self.metrics.usage.add(ev.usage)
         elif ev.kind == "error":
             self.metrics.errors.append(ev.text[:200])
+
+    # -------------------------------------------------------------- head start
+    async def _settled(self, final: bool) -> None:
+        """Once the user's words have settled: "stop" stops at once, anything
+        else may give the planner a head start on the request the voice model is
+        about to hand over."""
+        s = self.s
+        if not final:
+            await asyncio.sleep(HEAD_START_SETTLE_S)
+            while (wait := self.last_voice_t + HEAD_START_QUIET_S - s.clock.now()) > 0:
+                await asyncio.sleep(wait)
+        text = self.user_text.strip()
+        if is_stop(text):
+            if s.turn_busy() and not s.stopping:
+                self.trace.append({"t": round(s.clock.now(), 3), "stopped_by_voice": text})
+                await s.stop()
+            return
+        words = spoken_words(text)
+        if not s.cfg.head_start or len(words.split()) < 2 or len(self._guesses) >= HEAD_START_TRIES:
+            return
+        if any(spoken_words(g) == words for g in self._guesses):
+            return
+        self._guesses.append(text)
+        try:
+            started = await s.prepare(text)
+        except Exception as exc:  # only a guess: the request itself reports what is wrong
+            self.metrics.errors.append(f"head start: {type(exc).__name__}: {exc}"[:200])
+            return
+        self.trace.append({"t": round(s.clock.now(), 3), "head_start": text, "started": started})
 
     # ------------------------------------------------------------------- tools
     async def _tool(self, ev: LiveEvent) -> None:
@@ -683,6 +730,17 @@ class LiveAgent:
 
     async def tool_task(self, op: str = "status", text: str = "") -> dict:
         s = self.s
+        if op == "request":
+            # The voice model handed over what the user asked for. Not in TOOLS:
+            # only backends with `hands_over` send it.
+            if is_stop(text):
+                await s.stop()
+                return {"ok": True}
+            if s.turn_busy():  # a correction or a new request replaces what is running
+                await s.stop(notify=False)
+            if s.head is not None and spoken_words(s.head.task) == spoken_words(text):
+                text = s.head.task  # the same words: let the early request match
+            op = "delegate"
         if op == "delegate":
             if not text.strip():
                 return {"ok": False, "error": "delegate needs text"}
@@ -715,7 +773,9 @@ class LiveAgent:
             await asyncio.gather(job, return_exceptions=True)
         d = self.s.describe(self.s.tasks.get(task_id))
         note = (d.get("notes") or [""])[-1]
-        await self.backend.send_text(f"[Freefall note] Delegated task #{task_id} ended ({d['state']}): {note}"[:500])
+        if note == NOT_A_REQUEST:
+            return  # nothing was asked, so there is nothing to tell the user
+        await self.backend.send_text(f"[Sayfall note] Delegated task #{task_id} ended ({d['state']}): {note}"[:500])
 
     # ----------------------------------------------------------------- report
     def summary(self) -> dict[str, Any]:

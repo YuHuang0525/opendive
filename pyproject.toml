@@ -5,11 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "freefall"
 version = "0.2.0"
-description = "Open-source, model-agnostic voice-and-screen computer-use agent for macOS, with an experimental Windows CLI"
+description = "Say it and your Mac does it: an open-source voice and screen agent for macOS, based on Freefall"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
-authors = [{ name = "Freefall contributors" }]
+authors = [{ name = "Sayfall contributors" }, { name = "Freefall contributors" }]
 classifiers = [
   "Operating System :: MacOS :: MacOS X",
   "Operating System :: Microsoft :: Windows",
@@ -24,7 +24,7 @@ dependencies = [
   # GHSA-vj7q-gjh5-988w and others); no new dependencies.
   "mcp==1.30.0",
   # mcp's Windows-only dependency; pinned so the MSI's hash lock
-  # (scripts/brain-lock-windows.txt) holds every wheel it installs.
+  # holds every wheel it installs.
   "pywin32==312; sys_platform == 'win32'",
   "annotated-types==0.8.0",
   "attrs==26.1.0",
@@ -78,7 +78,7 @@ dependencies = [
 # Live microphone input. Not needed for --voice-file.
 voice = ["sounddevice==0.5.6"]
 # On-device speech-to-text (audio/local_speech.py), about 121 MB. Not in the
-# default dependencies: Freefall.dmg's brain ships with these pins (hashed in
+# default dependencies: Sayfall.dmg's brain ships with these pins (hashed in
 # scripts/brain-lock.txt) and install.sh adds them on Python 3.12 or 3.13.
 # Nothing installs them at runtime. onnx-asr has the preprocessing and
 # decoding of each model family. 1.23.2 is the last ONNX Runtime with Intel
@@ -96,11 +96,25 @@ local-stt = [
   "packaging==26.4; python_version >= '3.12' and python_version < '3.14'",
 ]
 # coverage: the CI gate's coverage floor (make ci-python); no dependencies of its own.
+# Voice over WebRTC on the ChatGPT plan (live/chatgpt.py). av carries FFmpeg's
+# Opus and H.264 codecs, about 40 MB.
+webrtc = [
+  "aiortc==1.17.2",
+  "aioice==0.15.1",
+  "av==19.1.0",
+  "dnspython==2.9.2",
+  "google-crc32c==1.9.1",
+  "ifaddr==0.2.0",
+  "pyee==16.1.0",
+  "pylibsrtp==1.1.0",
+  "pyopenssl==26.5.1",
+]
 dev = ["pytest==9.2.0", "iniconfig==2.3.1", "packaging==26.4", "pluggy==1.7.0", "pygments==2.21.0",
        "coverage==7.18.0"]
 
 [project.scripts]
-freefall = "freefall.cli:main"
+sayfall = "freefall.cli:main"
+freefall = "freefall.cli:main"  # the name the app and the docs inherited
 
 [tool.setuptools.packages.find]
 where = ["src"]

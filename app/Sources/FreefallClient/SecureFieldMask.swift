@@ -55,10 +55,10 @@ public final class SecureFieldMask: @unchecked Sendable {
             switch self {
             case .noAccess: return "Allow Accessibility to share the screen"
             case .noBounds: return "Screen paused: a password field is focused"
-            case .focusedUnknown: return "Freefall can't check the focused field for a password. Click into the app to continue."
-            case .webFieldUnknown: return "Freefall can't check this page for password fields. Click into the page to continue."
+            case .focusedUnknown: return "Sayfall can't check the focused field for a password. Click into the app to continue."
+            case .webFieldUnknown: return "Sayfall can't check this page for password fields. Click into the page to continue."
             case .webPageTooLarge: return "This page is too large to check for password fields. Click into a field to continue."
-            case .webPageHidden: return "Freefall can't see this page's content, so it can't check it for password fields."
+            case .webPageHidden: return "Sayfall can't see this page's content, so it can't check it for password fields."
             }
         }
     }
@@ -910,7 +910,7 @@ public final class SecureFieldMask: @unchecked Sendable {
     /// the app quits, never on a capture restart inside a session (a restart
     /// would race the next capture's check). Synchronous and under the lock,
     /// so no check interleaves. A process that restarted under the same pid
-    /// is left alone. After a crash or SIGKILL of Freefall the saved list is
+    /// is left alone. After a crash or SIGKILL of Sayfall the saved list is
     /// set back at the next launch (`restoreAfterCrash`).
     public static func restoreManualAccessibility() {
         manualLock.lock()

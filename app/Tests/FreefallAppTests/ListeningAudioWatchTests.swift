@@ -26,8 +26,8 @@ private final class FakeMic: MicrophoneStreaming {
 
 @MainActor
 private func watchState(_ mic: FakeMic) -> AppState {
-    KeychainStore.service = "ai.freefall.listening-watch-tests"
-    let suite = "ai.freefall.app.listening-watch-tests"
+    KeychainStore.service = "app.sayfall.listening-watch-tests"
+    let suite = "app.sayfall.mac.listening-watch-tests"
     let store = UserDefaults(suiteName: suite)!
     store.removePersistentDomain(forName: suite)
     let s = AppState(store: store, mic: mic)
@@ -204,7 +204,7 @@ private func watchState(_ mic: FakeMic) -> AppState {
     var now: TimeInterval = 100
     state.audioClock = { now }
     state.autoStartBrain = true
-    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    state.brainURL = "ws://127.0.0.1:8785/v1/session"
     state.ensureBrain = { _, done in done(.failed("The brain could not start.")) }
 
     state.setLive(true)
