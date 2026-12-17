@@ -301,13 +301,21 @@ def system_prompt(
 # For a request heard in an always-on voice session: some of what it hears is
 # not meant for Sayfall at all, and the planner is the one that can tell.
 NOT_A_REQUEST = "not a request"
+# A new sentence replaces the task that is running (live/agent.py). Often it is
+# the rest of the same sentence, or not meant for Sayfall at all, and the task
+# it stopped was still wanted (server/session.py, conversation_hint).
+CUT_SHORT = "cut short by the words that came next"
 # With a voice path that only transcribes, nobody else answers the user.
 VOICE_REPLY_HINT = (
     'When it is a question for you, include a short direct reply with say "..." so the user gets it in the app. '
     "A written card can supply more detail. If a request is unclear, ask for clarification before acting."
 )
 SPOKEN_HINT = (
-    "This was overheard in an open voice session and may not be meant for you. If it is conversation, a story, or "
+    "This is speech from an open voice session, written down by a speech recognizer. It mishears words, the names "
+    "of apps, sites and people above all, and it can deliver one sentence in pieces. Work out what was meant from "
+    "the conversation so far and from the screen: a word that makes no sense is probably a name you can see that "
+    "sounds like it, and words that only finish or correct an earlier line belong with that line. "
+    "It also may not be meant for you. If it is conversation, a story, or "
     "something said to another person, and not something to do, find or answer on this computer, write only "
     f'done "{NOT_A_REQUEST}" and nothing else.'
 )

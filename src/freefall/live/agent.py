@@ -29,7 +29,7 @@ from PIL import Image, ImageChops
 from .. import draw
 from ..audio.utterance import is_stop
 from ..brain.head_start import spoken_words
-from ..brain.prompt import NOT_A_REQUEST
+from ..brain.prompt import CUT_SHORT, NOT_A_REQUEST
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
 from ..types import Frame, ToolSpec
@@ -773,6 +773,7 @@ class LiveAgent:
 
     async def tool_task(self, op: str = "status", text: str = "") -> dict:
         s = self.s
+        heard = op == "request"  # the user's words, not a task a voice model wrote
         if op == "request":
             # The voice model handed over what the user asked for. Not in TOOLS:
             # only backends with `hands_over` send it.
@@ -780,6 +781,7 @@ class LiveAgent:
                 await s.stop()
                 return {"ok": True}
             if s.turn_busy():  # a correction or a new request replaces what is running
+                s.heard_result(s.current, CUT_SHORT)
                 await s.stop(notify=False)
             if s.head is not None and spoken_words(s.head.task) == spoken_words(text):
                 text = s.head.task  # the same words: let the early request match
@@ -789,7 +791,7 @@ class LiveAgent:
                 return {"ok": False, "error": "delegate needs text"}
             try:
                 # The live model wrote this text: never a user task for memory.
-                t = await s.start(text, user=False)
+                t = await s.start(text, user=False, heard=heard)
             except ValueError as exc:
                 return {"ok": False, "error": str(exc)}
             watcher = asyncio.create_task(self._watch_delegate(t["task_id"]))

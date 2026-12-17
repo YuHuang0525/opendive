@@ -4,6 +4,9 @@ Flux supplies the full transcript at each update and distinguishes a possible
 end of speech from a confirmed one. Every finished sentence that has words in
 it goes to the planner, which is told it may not be a request at all
 (brain/prompt.py, SPOKEN_HINT). Saying "Hey Sayfall" first is allowed, not needed.
+
+Flux only writes down what it hears. The planner reads each sentence together
+with the ones before it (server/session.py, conversation_hint).
 """
 
 from __future__ import annotations
@@ -28,6 +31,45 @@ from .base import LiveEvent, resample_pcm16
 
 RATE = 24000
 CHUNK_BYTES = RATE * 2 * 80 // 1000
+# How sure Flux must be that the speaker has finished. At its default (0.7) a
+# pause for thought ended the turn: "On the right side," went to the planner as
+# one request and "there's a game." as the next. 0.85 is the value Deepgram's
+# guide gives for a pipeline that calls tools. The early guess stays at 0.5, so
+# the head start (brain/head_start.py) still begins at the first pause.
+EOT_THRESHOLD = 0.85
+EAGER_EOT_THRESHOLD = 0.5
+# Names Flux is told to expect (keyterm prompting). Without them "close Chrome"
+# came back as "close the room" and "Claude Desktop" as "clawed desktop".
+# Deepgram's guide: proper nouns in their own spelling, 20 to 50 terms.
+KEYTERMS = (
+    "Sayfall",
+    "Claude",
+    "Claude Desktop",
+    "Claude Code",
+    "ChatGPT",
+    "Codex",
+    "Chrome",
+    "Safari",
+    "Firefox",
+    "Finder",
+    "Spotlight",
+    "Terminal",
+    "Xcode",
+    "VS Code",
+    "Cursor",
+    "GitHub",
+    "YouTube",
+    "Gmail",
+    "Google Docs",
+    "Slack",
+    "Discord",
+    "Notion",
+    "Figma",
+    "Spotify",
+    "Zoom",
+    "WhatsApp",
+    "System Settings",
+)
 # The name, when a sentence starts with it, is not part of the request. Allow
 # punctuation between the words, and phonetic variants only after "hey", so a
 # sentence that begins "safe fall ..." keeps its words.
@@ -77,7 +119,16 @@ class FluxBackend:
         self._last_text = ""
 
     async def connect(self, system: str, tools: Sequence[ToolSpec]) -> None:
-        query = urlencode(dict(model=self.model, encoding="linear16", sample_rate=RATE, eager_eot_threshold=0.5))
+        query = urlencode(
+            [
+                ("model", self.model),
+                ("encoding", "linear16"),
+                ("sample_rate", RATE),
+                ("eot_threshold", EOT_THRESHOLD),
+                ("eager_eot_threshold", EAGER_EOT_THRESHOLD),
+                *(("keyterm", term) for term in KEYTERMS),
+            ]
+        )
         try:
             self._ws = await connect(
                 f"wss://api.deepgram.com/v2/listen?{query}",

@@ -44,8 +44,15 @@ def mock_connection(monkeypatch, socket):
     async def connect(url, **kwargs):
         parts = urlsplit(url)
         assert (parts.scheme, parts.netloc, parts.path) == ("wss", "api.deepgram.com", "/v2/listen")
-        assert parse_qs(parts.query) == dict(
-            model=["flux-general-en"], encoding=["linear16"], sample_rate=["24000"], eager_eot_threshold=["0.5"]
+        query = parse_qs(parts.query)
+        # Names it is told to expect, each one a parameter of its own (a comma list is read as one name).
+        assert query.pop("keyterm")[:3] == ["Sayfall", "Claude", "Claude Desktop"]
+        assert query == dict(
+            model=["flux-general-en"],
+            encoding=["linear16"],
+            sample_rate=["24000"],
+            eot_threshold=["0.85"],  # a pause for thought is not the end of the sentence
+            eager_eot_threshold=["0.5"],
         )
         assert kwargs["additional_headers"] == {"Authorization": "Token mock-key"}
         return socket
@@ -242,6 +249,88 @@ def test_flux_through_session(monkeypatch, tmp_path):
             assert s.tasks.list()[-1].title == "What is this window?"
             ws.incoming.put_nowait(None)
             await until(lambda: s.live is None and ws.closed)
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_each_sentence_is_read_with_the_ones_before(monkeypatch, tmp_path):
+    """Flux only transcribes, so nothing else carries the conversation: the
+    planner gets the earlier sentences, what it answered and how each ended."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    class Planner:
+        name = "anthropic:claude-sonnet-5-5"
+        supports_images = True
+        supports_audio_in = False
+        coordinate_space = "pixels"
+
+        def __init__(self):
+            self.requests = []
+
+        async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
+            self.requests.append(messages[-1].content)
+            if len(self.requests) == 1:
+                await asyncio.Event().wait()  # still working when the user speaks again
+            yield 'say "Which window?"\ndone "asked which window"\n'
+
+    async def run():
+        ws, planner = Socket(), Planner()
+        mock_connection(monkeypatch, ws)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "mock-planner")
+        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        cfg = Config(
+            provider=planner.name,
+            live_provider="deepgram:",
+            decider="local",
+            grounder="",
+            data_dir=str(tmp_path),
+            head_start=False,
+        )
+        s = Session(cfg)
+
+        async def collect(kind, **data):
+            pass
+
+        s.emit = collect
+        img = BytesIO()
+        Image.new("RGB", (64, 40), "white").save(img, "JPEG")
+        s.ring.push(Frame(img.getvalue(), 64, 40, s.clock.now()))
+        try:
+            await s.live_start()
+            ws.turn("EndOfTurn", "Close the window for me.", 0)
+            await until(lambda: len(planner.requests) == 1)
+            assert "CONVERSATION SO FAR" not in planner.requests[0]  # nothing was said before it
+            ws.turn("EndOfTurn", "On the right side,", 1)
+            await until(lambda: len(s.conversation) == 2)
+            s.ring.push(Frame(img.getvalue(), 64, 40, s.clock.now()))  # a screen from after the stop
+            await until(lambda: len(planner.requests) == 2 and s.job.done())
+            first = "- Heard: 'Close the window for me.'; result: cut short by the words that came next"
+            assert first in planner.requests[1] and "Task: On the right side," in planner.requests[1]
+            assert "Heard: 'On the right side,'" not in planner.requests[1]  # not part of its own past
+            ws.turn("EndOfTurn", "the game.", 2)
+            await until(lambda: len(planner.requests) == 3 and s.job.done())
+            second = "- Heard: 'On the right side,'; you said: 'Which window?'; result: asked which window"
+            assert f"{first}\n{second}\n<<<END CONVERSATION>>>" in planner.requests[2]
+            # Memory was never set: the conversation does not wait for it, and it ends with Live.
+            assert not s.memory and len(s.conversation) == 3
+            # Live can stay on for hours. A task cut short a while ago is not picked up again,
+            # and what was said long ago is not this conversation.
+            from freefall.server.session import CONVERSATION_TTL_S, CUT_SHORT_TTL_S, conversation_hint
+
+            assert "result: cut short" in conversation_hint(s.conversation, s.conversation[0].at + CUT_SHORT_TTL_S)
+            later = conversation_hint(s.conversation, s.conversation[0].at + CUT_SHORT_TTL_S + 1)
+            assert "'Close the window for me.'; result: stopped before it finished" in later
+            real = s.clock.now
+            s.clock.now = lambda: real() + CONVERSATION_TTL_S + 1
+            s.brain(planning=True)
+            assert not s.conversation
+            s.clock.now = real
+            await s.live_stop()
+            assert not s.conversation
         finally:
             await s.close()
 
