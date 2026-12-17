@@ -15,6 +15,26 @@ import Testing
 }
 
 @MainActor
+@Test func deepgramPresetIsExplicitAndDoesNotStartTheMic() {
+    let state = onboardingState()
+    var applied = 0
+    state.applyBrainSettings = { applied += 1 }
+    state.chooseLiveProvider(LiveProviders.flux, claude: "claude-sonnet-5-5")
+    #expect(state.providerSpec == "anthropic:claude-sonnet-5-5")
+    #expect(state.liveProvider == "deepgram:flux-general-en")
+    #expect(!state.live && applied == 1)
+    let recipients = Disclosure.recipients(provider: state.provider, liveProvider: state.liveProvider, openAIKey: false)
+    #expect(recipients == ["Anthropic", "Deepgram"])
+    #expect(Disclosure.firstRun(recipients: recipients).contains("continuous microphone"))
+    #expect(Disclosure.indicator(capture: .screen, targetApp: nil, recipients: recipients)
+        == "Mic → Deepgram · Screen → Anthropic")
+    state.chooseLiveProvider(LiveProviders.appDefault)
+    #expect(!state.keyAccountsForBrain.contains("DEEPGRAM_API_KEY"))
+    #expect(state.providerSpec == "anthropic:claude-sonnet-5-5")
+    #expect(!state.live && applied == 2)
+}
+
+@MainActor
 @Test func pickingAModelInOnboardingAppliesItToTheRunningBrain() {
     let state = onboardingState()
     var applied = 0

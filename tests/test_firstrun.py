@@ -139,6 +139,16 @@ def test_serve_says_where_the_key_came_from(monkeypatch):
     notes = serve_notes(Config(provider="openrouter:x/y", decider="local"))
     assert notes == ["model openrouter:x/y uses OPENROUTER_API_KEY, from Sayfall.app (Keychain)"]
     assert not any("sk-or" in n for n in notes)
+    monkeypatch.setenv("FREEFALL_APP_KEY_SOURCE", ".env")
+    assert serve_notes(Config(provider="openrouter:x/y", decider="local")) == [
+        "model openrouter:x/y uses OPENROUTER_API_KEY, from Sayfall.app (.env)"
+    ]
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "dummy-live")
+    monkeypatch.setenv("FREEFALL_APP_KEYS", "DEEPGRAM_API_KEY,OPENROUTER_API_KEY")
+    assert (
+        serve_notes(Config(provider="openrouter:x/y", decider="local"))[-1]
+        == "Deepgram key loaded from Sayfall.app (.env)"
+    )
     monkeypatch.delenv("FREEFALL_APP_KEYS")
     assert serve_notes(Config(provider="openrouter:x/y", decider="local"))[0].endswith("from this environment")
 
@@ -163,6 +173,40 @@ class _Run:
         if argv[0].endswith("defaults"):
             return SimpleNamespace(returncode=0 if self.provider else 1, stdout=(self.provider or "") + "\n")
         return SimpleNamespace(returncode=0 if self.has_key else 44, stdout="")
+
+
+def test_doctor_checks_direct_claude_key_without_accessing_imported_item(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("FREEFALL_KEYCHAIN_SERVICE", raising=False)
+    calls = []
+
+    def run(argv):
+        calls.append(argv)
+        value = {"provider": "Anthropic", "localEnvKeys": "0"}.get(argv[-1], "1")
+        return SimpleNamespace(returncode=0, stdout=value)
+
+    assert app_selection(run) == ("Anthropic", True)
+    assert calls[-1] == [
+        "/usr/bin/security",
+        "find-generic-password",
+        "-s",
+        "app.sayfall.mac.direct",
+        "-a",
+        "ANTHROPIC_API_KEY",
+    ]
+
+
+def test_doctor_skips_keychain_for_file_keys(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("FREEFALL_KEYCHAIN_SERVICE", raising=False)
+
+    def run(argv):
+        assert argv[0] == "/usr/bin/defaults"
+        return SimpleNamespace(returncode=0, stdout={"provider": "Anthropic", "localEnvKeys": "1"}[argv[-1]])
+
+    assert app_selection(run) == ("Anthropic", None)
 
 
 def test_doctor_names_the_selected_model_and_its_key(monkeypatch):

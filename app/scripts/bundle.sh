@@ -9,7 +9,11 @@
 #   FREEFALL_LOCAL_SIGN=1 scripts/bundle.sh
 #                                      stable self-signed identity from
 #                                      local-identity.sh, so macOS keeps the app's
-#                                      privacy permissions across rebuilds (this Mac only)
+#                                      privacy permissions across rebuilds (this Mac only).
+#                                      Once that identity exists it is used by default:
+#                                      an ad-hoc build in between gets a permission of its
+#                                      own that no later build can use. FREEFALL_LOCAL_SIGN=0
+#                                      forces an ad-hoc signature.
 #
 # Notarization is a separate, manual step (xcrun notarytool); this script never
 # uploads anything.
@@ -33,7 +37,12 @@ set_keychains() {
   done
   security list-keychains -d user -s "$@"
 }
-if [ -z "$SIGN_ID" ] && [ "${FREEFALL_LOCAL_SIGN:-0}" = 1 ]; then
+LOCAL_SIGN="${FREEFALL_LOCAL_SIGN:-}"
+if [ -z "$LOCAL_SIGN" ] && [ -f "$HOME/Library/Keychains/sayfall-signing.keychain-db" ] \
+  && [ -f "$HOME/Library/Application Support/Sayfall/signing-keychain.pass" ]; then
+  LOCAL_SIGN=1
+fi
+if [ -z "$SIGN_ID" ] && [ "$LOCAL_SIGN" = 1 ]; then
   # Read before local-identity.sh: creating its keychain adds it to the list.
   OLD_KCS="$(keychains)"
   trap 'printf "%s\n" "$OLD_KCS" | set_keychains' EXIT

@@ -24,13 +24,33 @@ make open     # open it
 
 To use your ChatGPT plan, install the [Codex CLI](https://developers.openai.com/codex), run `codex login` once, then pick **Use my ChatGPT plan** in Settings > Models.
 
-To have Claude look at the screen and choose the clicks instead, add an Anthropic API key in Settings > Models. It uses Claude Opus 5.5 unless you pick another model. Claude Max, Ultra and Team plans [include monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) you can claim for this. Live voice still runs on your ChatGPT plan.
+To have Claude look at the screen and choose the clicks, add an Anthropic API key in Settings > Models. Choosing Anthropic alone defaults to Claude Opus 5.5 and keeps your Live voice selection. Claude Max, Ultra and Team plans [include monthly API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) you can claim for this.
 
 The app asks for Screen Recording, Accessibility, Input Monitoring and the microphone. Start in **Dry-run** mode: it shows what it would do and clicks nothing. Then turn on **Live** in the menu-bar popover and just talk.
 
 Holding Control+Space to talk also works, but your ChatGPT plan does not cover that kind of speech-to-text. It needs a speech model on your Mac (Settings > Voice) or an OpenAI API key.
 
 **Press Esc twice to stop everything.** Saying "stop" works too while Live is on.
+
+### Deepgram Flux with Claude
+
+1. Open Settings > Models. Under **Deepgram + Claude**, choose **Sonnet 5.5** for everyday commands or **Opus 5.5** for a harder task. The buttons set both models. You can also change transcription independently.
+2. Under **Deepgram + Claude API keys**, paste your Deepgram and Anthropic keys into their respective secure fields and click **Save** for each. The app keeps them in your login Keychain. Choose Flux Multilingual for languages other than English.
+3. Choose Dry-run and turn on Live. Just talk: try **“What’s on my screen?”** You can start with “Hey Sayfall”, but you don’t have to. “Stop” stops it. Optional spoken replies use Settings > Voice, with the Mac voice as the default.
+
+The menu shows the latest transcript for seven seconds. A sentence with nothing to act on, such as “um” or “okay”, is skipped. You can also type the question in the menu. Turn Live off to close the microphone.
+
+#### Optional local key file for the Mac app
+
+The default store is the login Keychain. For a plaintext file on this Mac, quit Sayfall and create `~/Library/Application Support/Sayfall/.env` with permissions `0600`. Put `DEEPGRAM_API_KEY=` and `ANTHROPIC_API_KEY=` on separate lines with the values after the equals signs. Run `defaults write app.sayfall.mac localEnvKeys -bool true` and reopen Sayfall. The app reads only known API key assignments and never runs the file as a script. It skips the Keychain entirely for provider keys, even if a key is missing. This setting applies to the Mac app and the brain it launches.
+
+For later edits, use **Settings → Models → Open .env**. Save and close the file before sharing your screen, then click **Reload keys**. To use the Keychain again, quit Sayfall and run `defaults delete app.sayfall.mac localEnvKeys`. Switching stores leaves the plaintext file on disk.
+
+Live sends continuous microphone audio to Deepgram over a WebSocket. Deepgram also hears nearby conversation. Sayfall shows live captions and hands each finished sentence to the planner with a screenshot; the planner does nothing when it is not a request. That still uses API credits, so turn Live off when you are not using it. When [Flux detects a possible pause](https://developers.deepgram.com/docs/flux/voice-agent-eager-eot), the planner can already receive the request and screenshot. If you resume speaking, Sayfall discards that draft. It waits for the end of your turn before allowing actions through the normal safety checks. An early request can still consume API credits. Set `head_start = false` to wait before planning.
+
+This setup works without ChatGPT. It leaves Control+Space push-to-talk unchanged. If an OpenAI key is saved, the existing safety checker can still use it. Otherwise the default checker runs locally. Selecting on-device speech recognition disables cloud Live sessions.
+
+To measure latency with synthetic speech and a drawn calculator, run `make bench-voice ARGS="--setups flux-sonnet flux-opus --runs 2"`. This uses API credits and reads the two keys from the shell environment. The benchmark has no access to the app's Keychain entries. Add `--handoff-only` to measure just transcription and turn detection with the Deepgram key.
 
 | Mode | What it does |
 |---|---|
@@ -78,7 +98,7 @@ These are sample screens with made-up data.
 
 Sayfall sends your screen to the model you choose while it works. With your ChatGPT plan, that is OpenAI.
 
-- **Live on:** your microphone streams to OpenAI the whole time, including talk that is not meant for Sayfall. A screenshot can go to your model whenever you pause, even if you were not asking for anything. Turn Live off when you are not using it.
+- **Live on:** your microphone streams to your Live provider the whole time, including talk that is not meant for Sayfall. A screenshot can go to your planner when you pause. Turn Live off when you are not using it.
 - **Passwords:** password fields are blacked out before a screenshot is sent, and their contents are never read. Treat this as best effort in Chrome and other Chromium browsers.
 - **Private mode** (Settings > Privacy) shares one app instead of the whole screen.
 - **No telemetry.** Logs stay on your Mac.
@@ -90,7 +110,9 @@ Sending, deleting, paying and entering credentials ask you first. These checks h
 
 ```mermaid
 flowchart LR
-    You -->|voice, WebRTC| V[Voice model]
+    You -->|WebRTC| V[ChatGPT Live]
+    You -->|WebSocket| D[Deepgram Flux]
+    D -->|each sentence| P[Planner model]
     V -->|your request, as text| P[Planner model]
     S[Screenshot] --> P
     P -->|one command per line| G[Safety check]
@@ -98,9 +120,9 @@ flowchart LR
     M -->|new screenshot| S
 ```
 
-The voice model only hears you. The planner sees the screen and writes the commands. Both run on your ChatGPT plan through the Codex CLI, and Sayfall never sees your sign-in.
+Choose one voice path. ChatGPT Live and Deepgram Flux only hear you. The planner sees the screen and writes the commands. With the ChatGPT plan selected for both, the Codex CLI handles sign-in.
 
-Three things make it quick. Times are from the end of speech to the first command, the median of 8 runs each with the real models:
+These ChatGPT benchmarks measure the time from the end of speech to the first command, the median of 8 runs each. They do not measure Flux or Claude.
 
 | | First command |
 |---|---|
@@ -118,7 +140,7 @@ Most are in the app. The rest go in `~/.config/sayfall/config.toml`:
 
 ```toml
 provider = "chatgpt:"            # the planner; or anthropic:..., gemini:..., openrouter:..., ollama:...
-live_provider = "chatgpt-live:"  # the voice; or gemini-live:gemini-4-live, openai-realtime:gpt-realtime-2.1
+live_provider = "chatgpt-live:"  # or deepgram:flux-general-en, deepgram:flux-general-multi, gemini-live:gemini-4-live, openai-realtime:gpt-realtime-2.1
 head_start = true                # false: never ask the planner before a request is confirmed
 claude_effort = "low"            # how much Claude thinks per step: low, medium, high, xhigh or max
 ```

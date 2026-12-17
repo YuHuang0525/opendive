@@ -4,6 +4,28 @@ import FreefallCore
 import Testing
 @testable import FreefallApp
 
+@MainActor
+@Test func deepgramCaptionsShowSkippedSpeechOnlyDuringTheCurrentLiveSession() throws {
+    let state = onboardingState()
+    let session = ClientSession(config: SessionConfig())
+    state.session = session
+    state.wire(session)
+    state.liveProvider = LiveProviders.flux
+    let event = try Envelope.decode(#"{"type":"live.transcript","id":"t","ts":1,"data":{"role":"user","text":"what is this","final":true,"addressed":false}}"#)
+    let t = try event.payload(LiveTranscript.self)
+    session.events.liveTranscript(t)
+    #expect(state.liveCaption == nil)
+    state.live = true
+    session.events.liveTranscript(t)
+    #expect(state.liveCaption?.text == "what is this")
+    #expect(state.liveCaption?.addressed == false)
+    #expect(state.draft.isEmpty)
+    state.endLive(notify: false)
+    #expect(state.liveCaption == nil)
+    session.events.liveTranscript(t)
+    #expect(state.liveCaption == nil)
+}
+
 /// Follow-up to the #435 port: a mode change reconnects Live, and if the
 /// brain then fails to start, Live must turn off and close the mic instead of
 /// staying on and showing Listening with audio going nowhere.

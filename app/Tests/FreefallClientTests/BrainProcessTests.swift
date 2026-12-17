@@ -262,3 +262,12 @@ import Testing
         #expect(KeychainStore.keys(for: ["A", "B", "C"], read: read) == ["A": "x"])
     }
 }
+
+@Test func freshVoiceKeysLeaveImportedEntriesAndOtherProvidersAlone() {
+    let base = "app.sayfall.mac"
+    for account in ["DEEPGRAM_API_KEY", "ANTHROPIC_API_KEY"] {
+        #expect(KeychainStore.serviceName(for: account, base: base, direct: true) == "app.sayfall.mac.direct")
+        #expect(KeychainStore.serviceName(for: account, base: base, direct: false) == base)
+    }
+    #expect(KeychainStore.serviceName(for: "OPENAI_API_KEY", base: base, direct: true) == base)
+}

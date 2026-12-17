@@ -311,7 +311,7 @@ def _run_quiet(argv: list[str]):
 
 
 def app_selection(run=_run_quiet) -> tuple[str | None, bool | None]:
-    """(provider picked in Sayfall.app, is its key saved in the Keychain).
+    """(provider picked in Sayfall.app, key presence if available).
 
     Reads the app's settings and asks the Keychain whether an item exists
     (`security find-generic-password` without -g/-w: attributes only, the key
@@ -323,7 +323,17 @@ def app_selection(run=_run_quiet) -> tuple[str | None, bool | None]:
     account = KEY_ENV_FOR.get(APP_PROVIDERS.get(name.lower(), ""))
     if account is None:
         return name, None
-    k = run(["/usr/bin/security", "find-generic-password", "-s", app_keychain_service(), "-a", account])
+    service = app_keychain_service()
+    if service == APP_ID:
+        local = run(["/usr/bin/defaults", "read", APP_ID, "localEnvKeys"])
+        if local is not None and local.returncode == 0 and local.stdout.strip() == "1":
+            # The app alone reads its private file. Never consult stale Keychain entries.
+            return name, None
+    if service == APP_ID and account in {"ANTHROPIC_API_KEY", "DEEPGRAM_API_KEY"}:
+        direct = run(["/usr/bin/defaults", "read", APP_ID, "directProviderKeys"])
+        if direct is not None and direct.returncode == 0 and direct.stdout.strip() == "1":
+            service += ".direct"
+    k = run(["/usr/bin/security", "find-generic-password", "-s", service, "-a", account])
     return name, (None if k is None else k.returncode == 0)
 
 
@@ -357,7 +367,7 @@ def selected_key_report(cfg: Config, app_provider: str | None, app_key_saved: bo
                 "request in the app fails. Paste it in Sayfall > Settings > Models."
             )
         else:
-            lines.append(f"Sayfall.app uses {app_provider}; could not check the Keychain for {account}.")
+            lines.append(f"Sayfall.app uses {app_provider}. Check {account} in Settings > Models in the app.")
     return lines
 
 
@@ -1519,10 +1529,16 @@ def serve_notes(cfg: Config) -> list[str]:
         notes.append(f"speech-to-text {cfg.stt} has no key, using deepseek:asr")
         cfg.stt = "deepseek:asr"
     from_app = os.environ.get(APP_KEYS_ENV)
+    file_keys = from_app is not None and os.environ.get("FREEFALL_APP_KEY_SOURCE") == ".env"
+    supplied = set(filter(None, (from_app or "").split(",")))
     key_vendor = _key_vendor(cfg.provider)
     if not _vendor_has_key(cfg, cfg.provider):
         env = KEY_ENV_FOR.get(key_vendor or "", f"a {key_vendor} key")
-        if from_app is not None:
+        if file_keys:
+            notes.append(
+                f"model {cfg.provider} needs {env}. Check the local .env and reload keys in Settings > Models."
+            )
+        elif from_app is not None:
             notes.append(
                 f"model {cfg.provider} needs {env}, which is not saved in Sayfall.app: tasks will fail "
                 "until you paste it in Settings > Models or pick another model"
@@ -1535,9 +1551,11 @@ def serve_notes(cfg: Config) -> list[str]:
             )
     elif key_vendor is not None:
         src = cfg.api_key_source(key_vendor)
-        supplied = set(filter(None, (from_app or "").split(",")))
-        where = "from Sayfall.app (Keychain)" if src in supplied else "from this environment"
+        store = ".env" if file_keys else "Keychain"
+        where = f"from Sayfall.app ({store})" if src in supplied else "from this environment"
         notes.append(f"model {cfg.provider} uses {src}, {where}")
+    if file_keys and "DEEPGRAM_API_KEY" in supplied and cfg.api_key("deepgram"):
+        notes.append("Deepgram key loaded from Sayfall.app (.env)")
     from .audio.stt import LOCAL_VENDOR, LocalURLError, language_name, loopback_url
 
     if split_spec(cfg.stt)[0] == LOCAL_VENDOR:

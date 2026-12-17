@@ -1,0 +1,248 @@
+"""Flux wire and turn handling. Synthetic audio, no API calls or OS input."""
+
+import asyncio
+import json
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+from freefall.config import Config
+from freefall.live import LiveAgent, make_backend
+from freefall.live.deepgram import CHUNK_BYTES, FluxBackend, request_text
+from freefall.providers.base import ProviderError
+from freefall.server.session import LiveStartError, Session
+from freefall.types import Frame
+
+
+class Socket:
+    def __init__(self):
+        self.incoming = asyncio.Queue()
+        self.sent = []
+        self.closed = False
+        self.incoming.put_nowait(json.dumps({"type": "Connected"}))
+
+    async def send(self, data):
+        self.sent.append(data)
+
+    async def recv(self):
+        return await self.incoming.get()
+
+    async def close(self):
+        self.closed = True
+
+    async def __aiter__(self):
+        while (msg := await self.recv()) is not None:
+            yield msg
+
+    def turn(self, event, transcript, index=0):
+        self.incoming.put_nowait(
+            json.dumps(dict(type="TurnInfo", event=event, transcript=transcript, turn_index=index))
+        )
+
+
+def mock_connection(monkeypatch, socket):
+    async def connect(url, **kwargs):
+        parts = urlsplit(url)
+        assert (parts.scheme, parts.netloc, parts.path) == ("wss", "api.deepgram.com", "/v2/listen")
+        assert parse_qs(parts.query) == dict(
+            model=["flux-general-en"], encoding=["linear16"], sample_rate=["24000"], eager_eot_threshold=["0.5"]
+        )
+        assert kwargs["additional_headers"] == {"Authorization": "Token mock-key"}
+        return socket
+
+    monkeypatch.setattr("freefall.live.deepgram.connect", connect)
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "mock-key")
+
+
+def test_missing_key_and_unsupported_models(monkeypatch):
+    monkeypatch.delenv("DEEPGRAM_API_KEY", raising=False)
+    with pytest.raises(ProviderError, match="DEEPGRAM_API_KEY"):
+        make_backend("deepgram:", Config())
+    with pytest.raises(ProviderError, match="flux-general"):
+        FluxBackend("nova-3", "mock-key")
+    assert FluxBackend("flux-general-multi", "mock-key").wants_frames is False
+
+
+def test_any_sentence_is_a_request_and_a_leading_name_is_dropped():
+    assert request_text("Click the button") == "Click the button"
+    assert request_text("I told Sayfall to search") == "I told Sayfall to search"
+    assert request_text("Stop the timer") == "Stop the timer"
+    assert request_text("Hey, Say Fall, open Mail.") == "open Mail."
+    assert request_text("Hey. Say, fall, what time is it?") == "what time is it?"
+    assert request_text("Hey Safe Fall, what is this?") == "what is this?"
+    assert request_text("Hey Say Full, show me.") == "show me."
+    assert request_text("Sayfall: stop the timer") == "stop the timer"
+    assert request_text("Safe fall, open Mail.") == "Safe fall, open Mail."  # a name only after "hey"
+    assert request_text("Stop!") == "Stop!"
+    for nothing in ("", "Um.", "Okay, yeah.", "Sayfall.", "Hey Sayfall, um"):
+        assert not request_text(nothing)
+
+
+def test_caption_marks_a_turn_with_nothing_to_hand_over():
+    backend = FluxBackend("flux-general-en", "mock")
+    for i, (text, request) in enumerate(
+        (("open Mail", "open Mail"), ("Um, okay.", ""), ("Hey Safe Fall, open Mail", "open Mail"))
+    ):
+        turn = dict(turn_index=i, transcript=text)
+        partial = backend.turn_events(dict(turn, event="Update"))
+        assert next(e for e in partial if e.kind == "transcript_in").addressed is None
+        events = backend.turn_events(dict(turn, event="EndOfTurn"))
+        assert next(e for e in events if e.kind == "transcript_in").addressed is bool(request)
+        assert [e.text for e in events if e.kind == "request"] == ([request] if request else [])
+
+
+def test_live_disallowed_or_local_voice_never_connects(monkeypatch, tmp_path):
+    async def run():
+        ws = Socket()
+        mock_connection(monkeypatch, ws)
+        s = Session(Config(data_dir=str(tmp_path)))
+        try:
+            s.owner = False
+            with pytest.raises(LiveStartError, match="not allowed"):
+                await s.live_start("deepgram:flux-general-en")
+            s.owner = True
+            s.cfg.stt = "parakeet:v3"
+            with pytest.raises(ValueError, match="voice stays on this Mac"):
+                await s.live_start("deepgram:flux-general-en")
+            assert s.live is None and ws.incoming.qsize() == 1
+        finally:
+            await s.close()
+
+    asyncio.run(run())
+
+
+def test_binary_audio_only_and_no_final_on_disconnect(monkeypatch):
+    async def run():
+        ws = Socket()
+        mock_connection(monkeypatch, ws)
+        backend = make_backend("deepgram:", Config(), silence_ms=300)
+        await backend.connect("private prompt", [])
+        pcm = bytes(CHUNK_BYTES // 2)
+        await backend.send_audio(pcm, 24000)
+        assert not ws.sent
+        await backend.send_audio(pcm, 24000)
+        assert not await backend.send_frame(Frame(b"private", 1, 1, 0))
+        await backend.send_text("private note")
+        await backend.send_tool_result("a", "task", {"private": True})
+        assert ws.sent == [pcm * 2]
+        ws.turn("EagerEndOfTurn", "Sayfall, open mail")
+        ws.incoming.put_nowait(None)
+        kinds = [e.kind async for e in backend.events()]
+        assert kinds[-1] == "closed" and "draft" in kinds and "request" not in kinds
+        await backend.close()
+        assert ws.closed
+
+    asyncio.run(run())
+
+
+def test_connection_error_does_not_expose_response(monkeypatch):
+    async def run():
+        ws = Socket()
+        mock_connection(monkeypatch, ws)
+        ws.incoming.get_nowait()
+        ws.incoming.put_nowait('{"type":"Error","description":"private"}')
+        with pytest.raises(ProviderError) as exc:
+            await make_backend("deepgram:", Config()).connect("", [])
+        assert "private" not in str(exc.value) and ws.closed
+
+    asyncio.run(run())
+
+
+async def until(condition):
+    async with asyncio.timeout(3):
+        while not condition():
+            await asyncio.sleep(0.005)
+
+
+def test_flux_through_session(monkeypatch, tmp_path):
+    from io import BytesIO
+
+    from PIL import Image
+
+    class Planner:
+        name = "anthropic:claude-sonnet-5-5"
+        supports_images = True
+        supports_audio_in = False
+        coordinate_space = "pixels"
+
+        def __init__(self):
+            self.requests = []
+            self.aborted = False
+
+        async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
+            assert images
+            self.requests.append(messages[-1].content)
+            if len(self.requests) == 1:
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    self.aborted = True
+            yield 'say "This is a blank window."\ndone "ok"\n'
+
+    async def run():
+        ws, planner = Socket(), Planner()
+        mock_connection(monkeypatch, ws)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "mock-planner")
+        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        cfg = Config(
+            provider=planner.name, live_provider="deepgram:", decider="local", grounder="", data_dir=str(tmp_path)
+        )
+        s = Session(cfg)
+        events = []
+
+        async def collect(kind, **data):
+            events.append((kind, data))
+
+        s.emit = collect
+        img = BytesIO()
+        Image.new("RGB", (64, 40), "white").save(img, "JPEG")
+        s.ring.push(Frame(img.getvalue(), 64, 40, s.clock.now()))
+        try:
+            await s.live_start()
+            agent = s.live
+            assert isinstance(agent, LiveAgent)
+            ws.turn("EndOfTurn", "Um, okay.")
+            ws.turn("Update", "Sayfall, where", 1)
+            ws.turn("Update", "Sayfall, what is this", 1)
+            await until(lambda: agent.user_text == "Sayfall, what is this")
+            assert not planner.requests and s.job is None
+            ws.turn("EagerEndOfTurn", "Sayfall, what is this", 1)
+            await until(lambda: len(planner.requests) == 1)
+            assert s.job is None
+            ws.turn("TurnResumed", "Sayfall, what is this window", 1)
+            await until(lambda: planner.aborted)
+            assert s.head is None and s.job is None
+            ws.turn("EagerEndOfTurn", "Sayfall, what is this window?", 1)
+            await until(lambda: len(planner.requests) == 2)
+            assert s.job is None and "Task: what is this window?" in planner.requests[-1]
+            assert "short direct reply" in planner.requests[-1] and "may not be meant for you" in planner.requests[-1]
+            assert not any(kind == "say" for kind, _ in events)
+            ws.turn("EndOfTurn", "Sayfall, what is this window?", 1)
+            await until(lambda: s.job is not None and s.job.done())
+            assert s.job_provider.hit and len(planner.requests) == 2
+            assert [data["text"] for kind, data in events if kind == "say"] == ["This is a blank window."]
+            assert [data["addressed"] for kind, data in events if kind == "live.transcript" and data["final"]] == [
+                False,
+                True,
+            ]
+            ws.turn("EndOfTurn", "Sayfall, another click", 1)
+            ws.turn("EndOfTurn", "Sayfall, earlier click", 0)
+            ws.turn("EndOfTurn", "Stop!", 2)
+            await until(lambda: s.fresh_after is not None and not s.stopping and agent.user_text == "Stop!")
+            assert len(planner.requests) == 2 and len(s.tasks.list()) == 1
+            assert not agent.metrics.errors
+            # Its own spoken reply, heard by the open microphone, is never a request.
+            agent.speak = True
+            ws.turn("EndOfTurn", "This is a blank window.", 3)
+            await until(lambda: agent.user_text == "This is a blank window." and "own_voice" in agent.trace[-1])
+            assert len(planner.requests) == 2 and len(s.tasks.list()) == 1
+            # A plain sentence with no name starts a task.
+            ws.turn("EndOfTurn", "What is this window?", 4)
+            await until(lambda: len(s.tasks.list()) == 2)
+            assert s.tasks.list()[-1].title == "What is this window?"
+            ws.incoming.put_nowait(None)
+            await until(lambda: s.live is None and ws.closed)
+        finally:
+            await s.close()
+
+    asyncio.run(run())

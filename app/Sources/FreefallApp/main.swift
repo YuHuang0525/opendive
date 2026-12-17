@@ -107,7 +107,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         // Look for a signed-in Codex CLI up front, so a user on the Demo model
         // or without a key is offered the ChatGPT plan without opening Settings.
         if state.modelOffer != nil { state.checkChatGPTPlan() }
-        if !state.onboarded { show("onboarding") } else { state.connect() }
+        if !state.onboarded {
+            show("onboarding")
+        } else if CommandLine.arguments.contains("--setup-keys") {
+            show("settings")
+        } else {
+            state.connect()
+        }
     }
 
     /// Settings > General > Run onboarding again: a fresh flow from the welcome.

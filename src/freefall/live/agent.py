@@ -15,6 +15,7 @@ the screen; its function calls become Sayfall line commands.
 from __future__ import annotations
 
 import asyncio
+import difflib
 import json
 import re
 import sys
@@ -32,7 +33,7 @@ from ..brain.prompt import NOT_A_REQUEST
 from ..commands import POINTER, VERB_ALIASES, Command, Rejected, parse_line
 from ..decide.base import Question
 from ..types import Frame, ToolSpec
-from .base import LiveBackend, LiveEvent, Usage
+from .base import STT_PER_MIN, LiveBackend, LiveEvent, Usage
 from .resolve import Found, Resolver
 
 LIVE_PROMPT = f"""You are Sayfall, a voice and screen assistant on the user's {"Windows PC" if sys.platform == "win32" else "Mac"}. You hear the user live and see their screen as a video (about one frame per second; the newest frame is the current screen).
@@ -318,6 +319,7 @@ class LiveAgent:
         self.closed = True
         if self._settling is not None:
             self._settling.cancel()
+            await asyncio.gather(self._settling, return_exceptions=True)
         self.cancel_tools()
         # A provider disconnect initiates shutdown from the event loop task itself.
         others = [t for t in self.loops if t is not asyncio.current_task()]
@@ -421,6 +423,8 @@ class LiveAgent:
                 raise
             except Exception as exc:
                 self.metrics.errors.append(f"{type(exc).__name__}: {exc}"[:200])
+                if ev.kind == "request":
+                    await self.s.emit("error", code="live", message="Could not start the voice request. Try typing it.")
             if ev.kind == "closed":
                 if self.s.live is self:
                     await self.s.live_stop(disconnected=True)
@@ -459,11 +463,30 @@ class LiveAgent:
                 if task is not None and not task.done():
                     self._cancelled_calls.add(cid_str)
                     task.cancel()
+        elif ev.kind in ("draft", "discard_draft", "request"):
+            # A transcription backend detects turn boundaries itself. An early
+            # guess must never execute or survive a resumed utterance.
+            if self._settling is not None:
+                self._settling.cancel()
+                self._settling = None
+            if ev.kind == "discard_draft":
+                s.drop_head()
+            elif self._echo(ev.text):
+                self.trace.append({"t": round(s.clock.now(), 3), "own_voice": ev.text[:200]})
+            elif ev.kind == "draft":
+                self._settling = asyncio.create_task(self._prepare(ev.text))
+            elif ev.text:
+                if s.head is not None and s.head.task != ev.text:
+                    s.drop_head()
+                result = await self.tool_task("request", ev.text)
+                if not result.get("ok"):
+                    await s.emit("error", code="live", message=result["error"])
         elif ev.kind == "transcript_in":
-            self.user_text = (self.user_text + ev.text) if not ev.final else ev.text
+            self.user_text = ev.text if ev.final or ev.replace else self.user_text + ev.text
             self.trace.append({"t": round(s.clock.now(), 3), "user": self.user_text[-200:]})
-            await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final)
-            if getattr(self.backend, "hands_over", False):
+            flags = {} if ev.addressed is None else {"addressed": ev.addressed}
+            await s.emit("live.transcript", role="user", text=self.user_text[-400:], final=ev.final, **flags)
+            if getattr(self.backend, "hands_over", False) and not getattr(self.backend, "detects_turns", False):
                 if self._settling is not None:
                     self._settling.cancel()
                 self._settling = asyncio.create_task(self._settled(ev.final))
@@ -511,6 +534,26 @@ class LiveAgent:
                 self.trace.append({"t": round(s.clock.now(), 3), "stopped_by_voice": text})
                 await s.stop()
             return
+        await self._prepare(text)
+
+    def _echo(self, text: str) -> bool:
+        """Whether `text` is Sayfall's own spoken reply coming back through the
+        microphone. Only while replies are spoken, and only for as long as
+        saying them takes: after that the same words are the user's."""
+        if not self.speak:
+            return False
+        heard, now = spoken_words(text).split(), self.s.clock.now()
+        for at, said in getattr(self.s, "said", ()):
+            words = spoken_words(said).split()
+            if not heard or now - at > 4 + len(words) / 2:
+                continue
+            run = difflib.SequenceMatcher(None, heard, words, autojunk=False).find_longest_match()
+            if run.size / len(heard) >= 0.8:
+                return True
+        return False
+
+    async def _prepare(self, text: str) -> None:
+        s = self.s
         words = spoken_words(text)
         if not s.cfg.head_start or len(words.split()) < 2 or len(self._guesses) >= HEAD_START_TRIES:
             return
@@ -725,7 +768,7 @@ class LiveAgent:
         return {"ok": True, "answer": "yes" if p >= 0.5 else "no", "probability": round(p, 2)}
 
     async def tool_say(self, text: str = "") -> dict:
-        await self.s.emit("say", text=text[:300])
+        await self.s.say(text[:300])
         return {"ok": True}
 
     async def tool_task(self, op: str = "status", text: str = "") -> dict:
@@ -789,7 +832,9 @@ class LiveAgent:
             "audio_s": round(m.audio_s, 1),
             "tool_calls": len(m.tool_calls),
             "usage": json.loads(json.dumps(m.usage.__dict__)),
-            "cost_usd": round(m.usage.cost(self.backend.model), 5),
+            "cost_usd": round(
+                m.usage.cost(self.backend.model) + m.audio_s / 60 * STT_PER_MIN.get(self.backend.model, 0), 5
+            ),
             "resolver": dict(self.resolver.stats),
             "decisions": m.decisions,
             "interrupts": m.interrupts,

@@ -874,6 +874,7 @@ public final class ClientSession {
             }
         case EventType.liveTranscript:
             if let t = try? env.payload(LiveTranscript.self) {
+                // The caption is only what was said. Why a sentence was skipped is in the menu.
                 if t.role == "user" { overlay?.model.transcript(t.text) } else { overlay?.model.say(t.text) }
                 events.liveTranscript(t)
             }
@@ -950,7 +951,10 @@ public final class ClientSession {
     /// A `say` line: the bubble, and the voice unless Live is talking itself.
     func say(_ text: String) {
         overlay?.model.say(text)
-        if live == nil, !stopped { speaker?.speak(text) }
+        // Flux only transcribes, so its replies are spoken here. The brain
+        // ignores them when the open microphone hears them (live/agent.py, _echo).
+        let flux = speakLive && live?.provider?.hasPrefix("deepgram:") == true
+        if !stopped, live == nil || flux { speaker?.speak(text) }
         events.say(text)
     }
 

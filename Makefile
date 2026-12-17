@@ -20,7 +20,7 @@ help:
 	@echo "make test         Python and Swift tests"
 	@echo "make ci           lint, all tests and the tree checks"
 	@echo "make fmt          format the Python code"
-	@echo "make bench-voice  time spoken requests over WebRTC (uses your ChatGPT plan)"
+	@echo "make bench-voice  time spoken requests (ChatGPT by default, optional Flux + Claude)"
 	@echo "make bench-speed  time the planner loop offline"
 	@echo "make dmg          dist/Sayfall.dmg with the brain inside (scripts/build_dmg.sh)"
 	@echo "make clean        remove .venv and build output"

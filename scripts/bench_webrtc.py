@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Time a spoken request over WebRTC, from the end of speech to the first command.
+"""Time a spoken request from the end of speech to the first command.
 
     .venv/bin/python scripts/bench_webrtc.py --runs 4
+    .venv/bin/python scripts/bench_webrtc.py --setups flux-sonnet flux-opus --runs 2
 
-Uses the real voice model and planner through the signed-in Codex CLI, so it
-costs some of the ChatGPT plan's usage. It never uses the microphone or the
+The default uses the signed-in Codex CLI. Flux setups use Deepgram and
+Anthropic API credits. It never uses the microphone or the
 screen: macOS `say` speaks the request and the screenshot is a drawn calculator.
 The session is a dry run, so nothing is clicked or typed.
 """
@@ -26,7 +27,7 @@ from PIL import Image, ImageDraw
 
 from freefall.config import Config
 from freefall.live import LiveAgent, make_backend
-from freefall.providers import chatgpt
+from freefall.providers import _http, chatgpt
 from freefall.server.session import Session
 from freefall.types import Frame
 
@@ -34,10 +35,12 @@ REQUESTS = ["Work out twelve times seven on the calculator.", "Use the calculato
 KEYS = "789/456*123-0.=+"
 WANT = [["1", "2", "*", "7", "="], ["9", "+", "5", "="]]
 SETUPS = {
-    # name: (planner, stream lines as text, head start)
-    "before": ("chatgpt:", False, False),
-    "stream": ("chatgpt:gpt-6.1-terra", True, False),
-    "stream+head-start": ("chatgpt:gpt-6.1-terra", True, True),
+    # name: (voice, planner, stream Codex lines as text, head start)
+    "before": ("chatgpt-live:", "chatgpt:", False, False),
+    "stream": ("chatgpt-live:", "chatgpt:gpt-6.1-terra", True, False),
+    "stream+head-start": ("chatgpt-live:", "chatgpt:gpt-6.1-terra", True, True),
+    "flux-sonnet": ("deepgram:flux-general-en", "anthropic:claude-sonnet-5-5", True, True),
+    "flux-opus": ("deepgram:flux-general-en", "anthropic:claude-opus-5-5", True, True),
 }
 CHUNK = 960  # 20 ms of 24 kHz PCM16
 
@@ -87,9 +90,14 @@ def pressed(lines: list[str]) -> list[str]:
 
 
 async def one(setup: str, n: int, pcm: bytes, data_dir: str, handoff_only: bool) -> dict:
-    provider, stream, head_start = SETUPS[setup]
+    voice, provider, stream, head_start = SETUPS[setup]
     cfg = Config(
-        provider=provider, decider="local", grounder="", codex_stream=stream, head_start=head_start, data_dir=data_dir
+        provider=provider,
+        decider="local",
+        grounder="",
+        codex_stream=stream,
+        head_start=head_start and not handoff_only,
+        data_dir=data_dir,
     )
     s = Session(cfg)
     s.ring.push(Frame(calculator(), 1280, 720, s.clock.now()))
@@ -107,7 +115,7 @@ async def one(setup: str, n: int, pcm: bytes, data_dir: str, handoff_only: bool)
                 s.resolve(c["cmd_id"], {"ok": True})
 
     s.emit, s.local = emit, False
-    agent = LiveAgent(s, make_backend("chatgpt-live:", cfg), None, None)
+    agent = LiveAgent(s, make_backend(voice, cfg), None, None)
     t = time.perf_counter()
     await agent.start()
     connect_ms = (time.perf_counter() - t) * 1000
@@ -135,7 +143,7 @@ async def one(setup: str, n: int, pcm: bytes, data_dir: str, handoff_only: bool)
             if chunk:
                 marks["speech_end"] = time.perf_counter()
             i += 1
-            if s.job is not None and s.job.done() or handoff_only and "handed_over" in marks:
+            if agent.closed or (s.job is not None and s.job.done()) or (handoff_only and "handed_over" in marks):
                 break
             await asyncio.sleep(max(0, start + i * 0.02 - time.perf_counter()))
     finally:
@@ -159,10 +167,15 @@ async def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", type=int, default=4)
     ap.add_argument("--handoff-only", action="store_true", help="stop once the request is handed over (no planner)")
-    ap.add_argument("--setups", nargs="+", choices=SETUPS, default=list(SETUPS))
+    ap.add_argument("--setups", nargs="+", choices=SETUPS, default=["before", "stream", "stream+head-start"])
     ap.add_argument("--json", type=Path, help="also write every run here")
     ap.add_argument("--say", help="say this instead, such as speech that should not start anything")
     args = ap.parse_args()
+    flux = any(SETUPS[name][0].startswith("deepgram:") for name in args.setups)
+    if flux:
+        if not Config().api_key("deepgram") or (not args.handoff_only and not Config().api_key("anthropic")):
+            ap.error("Flux setups require DEEPGRAM_API_KEY and, unless --handoff-only, ANTHROPIC_API_KEY")
+    # Use identical audio in head-to-head runs. Custom speech is always verbatim.
     requests = [args.say] if args.say else REQUESTS
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -175,6 +188,7 @@ async def main() -> None:
                     print(json.dumps(rows[-1]), flush=True)
         finally:
             await chatgpt.close_all()
+            await _http.aclose_all()
     if args.json:
         args.json.write_text(json.dumps(rows, indent=1) + "\n")
     print("\nms after the end of speech, median (min-max)")

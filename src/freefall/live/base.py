@@ -26,7 +26,12 @@ PRICES: dict[str, dict[str, float]] = {
     "gpt-6-luna": dict(in_text=0.10, in_audio=0.10, in_image=0.10, out_text=0.50, out_audio=0.50),
 }
 DECISIONS_PER_M_INPUT = 0.10  # OpenAI Decisions API, output free
-STT_PER_MIN = {"gpt-4o-mini-transcribe": 0.003, "gpt-4o-transcribe": 0.006}
+STT_PER_MIN = {
+    "gpt-4o-mini-transcribe": 0.003,
+    "gpt-4o-transcribe": 0.006,
+    "flux-general-en": 0.0065,
+    "flux-general-multi": 0.0078,
+}
 
 
 @dataclass
@@ -58,7 +63,8 @@ class LiveEvent:
     """One thing that happened in the live session.
 
     kind: transcript_in | transcript_out | audio_out | tool_call | tool_cancel |
-          interrupted | activity | turn_complete | usage | error | closed
+          interrupted | activity | turn_complete | usage | error | closed |
+          draft | discard_draft | request
     """
 
     kind: str
@@ -70,6 +76,8 @@ class LiveEvent:
     audio: bytes = b""
     active: bool = False
     usage: Usage | None = None
+    replace: bool = False  # a complete interim transcript rather than a delta
+    addressed: bool | None = None  # False: a final transcript with nothing in it to hand over
 
 
 class LiveBackend(Protocol):

@@ -219,6 +219,15 @@ final class FakeSink: PCMSink {
         s.handle(Envelope(type: EventType.liveState, ts: 0, data: ["on": true, "provider": "fake:x"]))
         s.handle(sayEnvelope("live talks itself"))
         #expect(fake.spoken.isEmpty)
+        s.handle(Envelope(type: EventType.liveState, ts: 0, data: ["on": true, "provider": .string(LiveProviders.flux)]))
+        s.handle(sayEnvelope("silent by default"))
+        #expect(fake.spoken.isEmpty)
+        s.speakLive = true
+        s.handle(sayEnvelope("local reply"))
+        // No reply is held back for its words: the brain ignores Sayfall's own
+        // voice when the microphone hears it (tests/test_live_deepgram.py).
+        s.handle(sayEnvelope("Sayfall, type hello"))
+        #expect(fake.spoken == ["local reply", "Sayfall, type hello"])
     }
 
     // MARK: Cloud voice, streamed

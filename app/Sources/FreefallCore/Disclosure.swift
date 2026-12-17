@@ -12,6 +12,7 @@ public enum Disclosure {
         case "openai", "openai-realtime", "realtime": return "OpenAI"
         case "chatgpt", "chatgpt-live", "codex": return "OpenAI"  // ChatGPT plan: screenshots go to OpenAI through the Codex CLI
         case "anthropic": return "Anthropic"
+        case "deepgram": return "Deepgram"
         case "gemini", "gemini-live", "gemini-computer-use": return "Google"
         case "deepseek": return "DeepSeek"
         case "dashscope", "qwen", "qwen-omni": return "Alibaba Cloud"
@@ -133,6 +134,13 @@ public enum Disclosure {
     /// `voiceLocal`, speech becomes text on this Mac and the voice is not sent.
     /// With memory on (the default) it also says what memory sends.
     public static func firstRun(recipients: [String], voiceLocal: Bool = false, memoryOn: Bool = false) -> String {
+        if recipients.contains("Deepgram") {
+            let others = recipients.filter { $0 != "Deepgram" }
+            let destination = others.isEmpty ? "The planner runs on this Mac." :
+                "Sayfall can send your request, screen and app text to \(list(others))."
+            let base = "While Live is on, Deepgram receives continuous microphone audio, including nearby conversations. Each sentence it hears can go to the planner with a screenshot. \(destination)"
+            return memoryOn ? base + " " + (others.isEmpty ? memoryLocal : memorySent) : base
+        }
         guard !recipients.isEmpty else {
             let base = "Sayfall reads your screen, your voice and the text of the app you are using on this Mac only, while it is running."
             return memoryOn ? base + " " + memoryLocal : base
@@ -230,6 +238,11 @@ public enum Disclosure {
     /// frames stay with the brain on this Mac until you ask: "Shared with
     /// OpenAI when you ask".
     public static func menuBarTitle(capture: CaptureMode, targetApp: String?, recipients: [String], active: Bool = true) -> String {
+        if recipients.contains("Deepgram") {
+            let others = recipients.filter { $0 != "Deepgram" }
+            let screen = menuBarTitle(capture: capture, targetApp: targetApp, recipients: others, active: active)
+            return "Mic → Deepgram · \(screen)"
+        }
         let app = targetApp.flatMap { $0.isEmpty ? nil : $0 }
         if capture == .app && app == nil { return "Private: no app picked" }
         if recipients.isEmpty { return "Stays on this Mac" }
@@ -241,6 +254,9 @@ public enum Disclosure {
     /// to whom; while idle, that it is shared only when you ask.
     public static func indicator(capture: CaptureMode, targetApp: String?, recipients: [String], active: Bool = true,
                                  voiceLocal: Bool = false) -> String {
+        if recipients.contains("Deepgram") {
+            return menuBarTitle(capture: capture, targetApp: targetApp, recipients: recipients, active: active)
+        }
         let stays = voiceLocal ? voiceStays : ""
         switch capture {
         case .screen:

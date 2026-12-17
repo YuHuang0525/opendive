@@ -23,7 +23,7 @@ from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig
 from ..brain.head_start import HeadStart, HeadStartProvider
-from ..brain.prompt import BACKGROUND_HINT, SPOKEN_HINT
+from ..brain.prompt import BACKGROUND_HINT, SPOKEN_HINT, VOICE_REPLY_HINT
 from ..commands import PIXELS
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
@@ -280,6 +280,9 @@ class Session:
         self.display = 0
         self.live = None
         self.job_provider = None  # the planner of the newest task
+        # What Sayfall said lately, and when: with spoken replies on, the open
+        # microphone hears them too (live/agent.py, _echo).
+        self.said = deque(maxlen=8)
         self.head = None  # a planner request sent before its task is confirmed (brain/head_start.py)
         # Set from session.create: the app the client aims input at, if any.
         self.target_app = None
@@ -366,6 +369,10 @@ class Session:
                     allow_nan=False,
                 )
             )
+
+    async def say(self, text):
+        self.said.append((self.clock.now(), text))
+        await self.emit("say", text=text)
 
     async def emit_media(self, kind, payload):
         """Binary frame to the client (kind 3 = agent voice, PCM16 24 kHz)."""
@@ -928,6 +935,8 @@ class Session:
             b.hints.append(BACKGROUND_HINT)
         if planning and self.live is not None and getattr(self.live.backend, "hands_over", False):
             b.hints.append(SPOKEN_HINT)
+            if getattr(self.live.backend, "silent", False):
+                b.hints.append(VOICE_REPLY_HINT)
         if planning and self.draw_notes:
             b.hints.extend(self.draw_notes)
             self.draw_notes = []

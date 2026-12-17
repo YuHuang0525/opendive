@@ -301,6 +301,11 @@ def system_prompt(
 # For a request heard in an always-on voice session: some of what it hears is
 # not meant for Sayfall at all, and the planner is the one that can tell.
 NOT_A_REQUEST = "not a request"
+# With a voice path that only transcribes, nobody else answers the user.
+VOICE_REPLY_HINT = (
+    'When it is a question for you, include a short direct reply with say "..." so the user gets it in the app. '
+    "A written card can supply more detail. If a request is unclear, ask for clarification before acting."
+)
 SPOKEN_HINT = (
     "This was overheard in an open voice session and may not be meant for you. If it is conversation, a story, or "
     "something said to another person, and not something to do, find or answer on this computer, write only "

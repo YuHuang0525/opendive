@@ -28,6 +28,7 @@ __all__ = [
 
 DEFAULT_LIVE = "chatgpt-live:"
 LIVE_VENDORS = {
+    "deepgram": "deepgram",
     "gemini-live": "gemini",
     "gemini": "gemini",
     "openai-realtime": "openai",

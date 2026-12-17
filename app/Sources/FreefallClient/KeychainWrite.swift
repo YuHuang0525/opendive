@@ -9,17 +9,31 @@ public enum KeychainWrite {
     }
 }
 
-/// API keys live in the login Keychain as generic passwords (service
-/// `app.sayfall.mac`, account = the env var name). They are never read back
+/// API keys live in the login Keychain as generic passwords (account = the env var name). They are never read back
 /// into the UI, only "Saved in Keychain", and never written to files.
 /// `FREEFALL_KEYCHAIN_SERVICE` points tests at a throwaway service.
 public enum KeychainStore {
     public static var service = ProcessInfo.processInfo.environment["FREEFALL_KEYCHAIN_SERVICE"] ?? "app.sayfall.mac"
 
+    /// When the user chooses fresh entries, never look up or modify the
+    /// external importer's items, even before saving.
+    static func serviceName(for account: String, base: String, direct: Bool) -> String {
+        if direct && (account == "DEEPGRAM_API_KEY" || account == "ANTHROPIC_API_KEY") {
+            return base + ".direct"
+        }
+        return base
+    }
+
+    private static func query(for account: String) -> [String: Any] {
+        let direct = service == "app.sayfall.mac" && UserDefaults.standard.bool(forKey: "directProviderKeys")
+        return [kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: serviceName(for: account, base: service, direct: direct),
+                kSecAttrAccount as String: account]
+    }
+
     @discardableResult
     public static func save(_ value: String, account: String) -> Bool {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: service, kSecAttrAccount as String: account]
+        let query = query(for: account)
         let attributes: [String: Any] = [kSecValueData as String: Data(value.utf8),
                                          kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlocked]
         return KeychainWrite.save(
@@ -30,25 +44,23 @@ public enum KeychainStore {
 
     /// Only for handing the key to the brain process the app starts; never shown in the UI.
     public static func read(account: String) -> String? {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: account, kSecReturnData as String: true,
-                                kSecMatchLimit as String: kSecMatchLimitOne]
+        var q = query(for: account)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
 
     public static func has(account: String) -> Bool {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: account, kSecReturnAttributes as String: true]
+        var q = query(for: account)
+        q[kSecReturnAttributes as String] = true
         return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
     }
 
     @discardableResult
     public static func delete(account: String) -> Bool {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                                kSecAttrAccount as String: account]
-        return SecItemDelete(q as CFDictionary) == errSecSuccess
+        SecItemDelete(query(for: account) as CFDictionary) == errSecSuccess
     }
 
     /// The keys for `accounts` that are saved, as env var name -> value.

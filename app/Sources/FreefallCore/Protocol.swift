@@ -141,7 +141,9 @@ public struct SessionCreate: Codable, Equatable, Sendable {
 public enum LiveProviders {
     /// Voice over WebRTC on the user's ChatGPT plan (src/freefall/live/chatgpt.py).
     public static let appDefault = "chatgpt-live:"
-    public static let appVendors: Set<String> = ["chatgpt-live", "gemini-live", "gemini", "openai-realtime", "realtime", "openai"]
+    public static let flux = "deepgram:flux-general-en"
+    public static let fluxMultilingual = "deepgram:flux-general-multi"
+    public static let appVendors: Set<String> = ["chatgpt-live", "deepgram", "gemini-live", "gemini", "openai-realtime", "realtime", "openai"]
 
     /// `spec` when the app may use it, else the default.
     public static func forApp(_ spec: String?) -> String {
@@ -234,6 +236,7 @@ public struct LiveTranscript: Codable, Equatable, Sendable {
     public var role: String  // user | agent
     public var text: String
     public var final: Bool?
+    public var addressed: Bool? = nil
 }
 
 public struct LiveActivity: Codable, Equatable, Sendable {

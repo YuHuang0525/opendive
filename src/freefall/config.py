@@ -269,7 +269,7 @@ class Config:
     # chatgpt: planner, stream command lines as text instead of one tool call, so
     # the first one can run while the rest are still being written.
     codex_stream: bool = True
-    # Voice through chatgpt-live: ask the planner as soon as the words settle and
+    # ChatGPT Live or Deepgram Flux: ask the planner when the words settle and
     # use the answer only if the confirmed request is identical
     # (brain/head_start.py). It can send a screenshot for speech that turns out
     # not to be a request.

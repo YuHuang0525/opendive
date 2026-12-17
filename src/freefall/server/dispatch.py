@@ -265,7 +265,7 @@ class WireSink(Executor):
             # The brain refuses these first; this holds even if a caller skips it.
             return ExecResult(cmd, error="guide_mode: Guide never acts")
         if cmd.verb == "say":
-            await s.emit("say", text=cmd.args["text"])
+            await s.say(cmd.args["text"])
         if cmd.verb == "task":
             await s.publish_tasks()
         if s.local:
@@ -332,7 +332,7 @@ class WireSink(Executor):
         if cmd.verb == "copy" and s.mode != "dry-run" and not self.clipboard_said:
             # The picture replaced whatever the user had copied: say so, once per task.
             self.clipboard_said = True
-            await s.emit("say", text=CLIPBOARD_NOTICE)
+            await s.say(CLIPBOARD_NOTICE)
         if cmd.verb == "scroll":  # "again" / "a little more" repeat it (instant.py)
             s.last_scroll = (s.clock.now(), cmd.args["dx"], cmd.args["dy"])
         at = reply.get("at")

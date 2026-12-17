@@ -154,7 +154,7 @@ struct PopoverView: View {
 
     /// The user's request in yellow while it runs; otherwise Sayfall's line in white.
     var caption: some View {
-        let asked = state.current?.title
+        let asked = state.current?.title ?? state.liveCaption?.text
         let line = asked ?? (state.listening || state.live ? "I\u{2019}m listening." : "What should I do?")
         return Caption(line, role: asked == nil ? .app : .you, font: Theme.Typography.captionFont(17), maxWidth: 332,
                        boxed: false, limit: 3)
@@ -179,10 +179,11 @@ struct PopoverView: View {
     }
 
     var askField: some View {
-        HStack(spacing: 10) {
+        let micOpen = state.listening || state.live
+        return HStack(spacing: 10) {
             Button { state.listening ? state.stopListening() : state.startListening() } label: {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !state.listening)) { ctx in
-                    VoiceBars(state.listening ? .voice : .still, level: state.overlay.model.micLevel,
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !micOpen)) { ctx in
+                    VoiceBars(micOpen ? .voice : .still, level: state.overlay.model.micLevel,
                               time: ctx.date.timeIntervalSinceReferenceDate, color: .black, bar: 3, height: 15)
                 }
                 .frame(width: 34, height: 30)
@@ -190,8 +191,8 @@ struct PopoverView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(state.listening ? "Stop listening" : "Talk")
-            .help("Talk: hold \(state.companion.talk.display)")
+            .accessibilityLabel(state.live ? "Live microphone on" : (state.listening ? "Stop listening" : "Talk"))
+            .help(state.live ? "Turn off Live to stop listening" : "Talk: hold \(state.companion.talk.display)")
             TextField("Ask Sayfall to do something", text: $state.draft, prompt: Text(""))
                 .textFieldStyle(.plain)
                 .font(T.body)
@@ -262,7 +263,7 @@ struct PopoverView: View {
             Circle().fill(state.live ? P.canopy : P.ink3).frame(width: 6, height: 6)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Live").font(T.label).foregroundStyle(P.ink)
-                Text(state.live ? (state.liveDetail ?? "Your microphone is on") : "Keep the microphone on and just talk")
+                Text(state.liveDetail ?? liveHint)
                     .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
             }
             Spacer()
@@ -270,6 +271,11 @@ struct PopoverView: View {
                 .toggleStyle(.switch).controlSize(.small).labelsHidden()
                 .accessibilityLabel("Live mode")
         }
+    }
+
+    private var liveHint: String {
+        if state.live, state.liveCaption?.addressed == false { return "Nothing to do in that. Just say what you need." }
+        return state.live ? "Your microphone is on" : "Keep the microphone on and just talk"
     }
 
     var mode: some View {

@@ -21,7 +21,7 @@ struct SettingsView: View {
     }
 
     @ObservedObject var state: AppState
-    @ViewState var pane: Pane? = .general
+    @ViewState var pane: Pane? = CommandLine.arguments.contains("--setup-keys") ? .models : .general
     @StateObject var mic = MicrophonePermission()
     @StateObject var appNotes = AppNotesModel()
     @ViewState var noteApp = ""
@@ -205,33 +205,81 @@ struct SettingsView: View {
 
     var models: some View {
         Form {
+            if let file = AppKeys.current.file {
+                Section(header: FormHeader("Local API keys")) {
+                    FileKeyControls(state: state, file: file)
+                    ForEach(state.keyAccountsForBrain, id: \.self) { account in
+                        LabeledContent(account, value: state.keyIsSaved(account) ? "Present" : "Empty")
+                    }
+                }
+            } else if state.provider == "Anthropic" && state.liveProvider.hasPrefix("deepgram:") {
+                Section(header: FormHeader("Deepgram + Claude API keys")) {
+                    ProviderKeyRow(state: state, provider: "Deepgram", account: "DEEPGRAM_API_KEY", other: "ANTHROPIC_API_KEY")
+                    ProviderKeyRow(state: state, provider: "Anthropic", account: "ANTHROPIC_API_KEY", other: "DEEPGRAM_API_KEY")
+                    Text("Save each API key in your login Keychain. Sayfall will connect when both are saved. Live stays off until you turn it on.")
+                        .font(T.callout).foregroundStyle(P.ink2)
+                }
+            }
             brainSection
-            Section(header: FormHeader("API keys")) {
-                Picker("Key", selection: $keyAccount) {
-                    ForEach(BrainLaunch.keyAccounts, id: \.self) { Text($0).font(T.mono) }
-                }
-                .onChange(of: keyAccount) { _, _ in
-                    keyDraft = KeychainDraft()
-                }
-                if KeychainStore.has(account: keyAccount) && !keyDraft.replacing {
-                    LabeledContent("Saved in Keychain") {
-                        Button("Replace") { keyDraft.beginReplacement() }
-                    }
-                } else {
-                    HStack {
-                        SecureField("Paste the key", text: $keyDraft.value)
-                        Button("Save") {
-                            if keyDraft.save(using: { KeychainStore.save($0, account: keyAccount) }) {
-                                state.keySaved(account: keyAccount)
-                            }
-                        }.disabled(!keyDraft.canSave)
+            Section(header: FormHeader("Live voice")) {
+                Picker("Transcription", selection: Binding(get: { state.liveProvider },
+                                                          set: { state.chooseLiveProvider($0) })) {
+                    Text("ChatGPT plan").tag(LiveProviders.appDefault)
+                    Text("Deepgram Flux · English").tag(LiveProviders.flux)
+                    Text("Deepgram Flux · Multilingual").tag(LiveProviders.fluxMultilingual)
+                    if ![LiveProviders.appDefault, LiveProviders.flux, LiveProviders.fluxMultilingual].contains(state.liveProvider) {
+                        Text(state.liveProvider).tag(state.liveProvider)
                     }
                 }
-                if keyDraft.saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
-                Text("Keys stay in your login Keychain. Sayfall hands the selected model's key (and the OpenAI key, for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
-                    .font(T.callout).foregroundStyle(P.ink2)
+                HStack {
+                    Text("Deepgram + Claude")
+                    Spacer()
+                    Button("Sonnet 5.5") { useFlux("claude-sonnet-5-5") }
+                    Button("Opus 5.5") { useFlux("claude-opus-5-5") }
+                }
+                if state.liveProvider.hasPrefix("deepgram:") {
+                    Text("Live streams your microphone to Deepgram. Start each request with “Sayfall”, or say “stop” to cancel. The planner gets the request and screen. Both the Deepgram and planner keys are required.")
+                        .font(T.callout).foregroundStyle(P.ink2)
+                    if state.voiceKeptLocal {
+                        Text("Live is off while using local speech recognition. Change this in Voice.")
+                            .font(T.callout).foregroundStyle(P.hold)
+                    }
+                }
+            }
+            if AppKeys.current.file == nil {
+                Section(header: FormHeader("API keys")) {
+                    Picker("Key", selection: $keyAccount) {
+                        ForEach(BrainLaunch.keyAccounts, id: \.self) { Text($0).font(T.mono) }
+                    }
+                    .onChange(of: keyAccount) { _, _ in
+                        keyDraft = KeychainDraft()
+                    }
+                    if KeychainStore.has(account: keyAccount) && !keyDraft.replacing {
+                        LabeledContent("Saved in Keychain") {
+                            Button("Replace") { keyDraft.beginReplacement() }
+                        }
+                    } else {
+                        HStack {
+                            SecureField("Paste the key", text: $keyDraft.value)
+                            Button("Save") {
+                                if keyDraft.save(using: { KeychainStore.save($0, account: keyAccount) }) {
+                                    state.keySaved(account: keyAccount)
+                                }
+                            }.disabled(!keyDraft.canSave)
+                        }
+                    }
+                    if keyDraft.saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
+                    Text("Keys stay in your login Keychain. Sayfall passes the planner and Live keys to the brain it starts on this Mac, plus a saved OpenAI key for push-to-talk and safety checks. Saving a key or changing a model restarts that brain. A remote brain uses its own keys.")
+                        .font(T.callout).foregroundStyle(P.ink2)
+                }
             }
         }
+    }
+
+    private func useFlux(_ model: String) {
+        let flux = state.liveProvider == LiveProviders.fluxMultilingual ? LiveProviders.fluxMultilingual : LiveProviders.flux
+        state.chooseLiveProvider(flux, claude: model)
+        keyAccount = "DEEPGRAM_API_KEY"
     }
 
     var safety: some View { Form { safetySection } }
@@ -251,8 +299,8 @@ struct SettingsView: View {
                 }
                 Text(state.sendingText + ".").font(T.callout).foregroundStyle(P.ink2)
                 Text(state.captureMode == .screen
-                     ? "Every window on the display you are using streams to the model while Sayfall runs, plus your voice and the text of the app you are using."
-                     : "Only that app's windows are sent; everything else is blacked out, and Sayfall reads and acts in that app only.")
+                     ? "Screenshots can include every window on the display you are using. While Live is on, microphone audio streams to your Live provider."
+                     : "Only that app's windows are shared. Other windows are blacked out. Live still streams the microphone.")
                     .font(T.callout).foregroundStyle(P.ink2)
                 if state.companion.memoryEnabled {
                     Text(state.shownRecipients.isEmpty ? Disclosure.memoryLocal : Disclosure.memorySent)
@@ -413,7 +461,7 @@ struct SettingsView: View {
                 .disabled(!state.voiceOn)
                 Text(state.voiceEngine == .system
                      ? "Spoken on this Mac: no key, nothing leaves your computer. The talk keys or Esc stop it at once."
-                     : (KeychainStore.has(account: "OPENAI_API_KEY")
+                     : (AppKeys.current.has(account: "OPENAI_API_KEY")
                         ? "Each reply's text goes to OpenAI with your OpenAI key and plays as it streams. The talk keys or Esc stop it at once."
                         : "Needs an OpenAI key (Settings > Models). Until then replies are spoken on this Mac."))
                     .font(T.callout).foregroundStyle(P.ink2)
@@ -543,6 +591,61 @@ struct SettingsView: View {
                         Text("Version \(Sayfall.version). Open source, model-agnostic.").font(T.callout).foregroundStyle(P.ink2)
                     }
                 }
+            }
+        }
+    }
+}
+
+private struct ProviderKeyRow: View {
+    @ObservedObject var state: AppState
+    let provider: String
+    let account: String
+    let other: String
+    @ViewState private var draft = KeychainDraft()
+
+    var body: some View {
+        LabeledContent(provider) {
+            if !draft.replacing && KeychainStore.has(account: account) {
+                Label("Saved", systemImage: "checkmark.circle")
+                Button("Replace") { draft.beginReplacement() }
+            } else {
+                SecureField("Paste API key", text: $draft.value)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel(provider + " API key")
+                    .onSubmit { save() }
+                Button("Save") { save() }.disabled(!draft.canSave)
+            }
+        }
+        if draft.saveFailed {
+            Text("Could not verify the saved key. Unlock your login Keychain and retry.").foregroundStyle(.red)
+        }
+    }
+
+    private func save() {
+        guard draft.save(using: { value in
+            KeychainStore.save(value, account: account) && KeychainStore.read(account: account) == value
+        }) else { return }
+        let connect = state.session == nil && !state.brain.running && KeychainStore.has(account: other)
+        state.keySaved(account: account)
+        if connect { state.connect() }
+    }
+}
+
+struct FileKeyControls: View {
+    @ObservedObject var state: AppState
+    let file: URL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Keys are stored in plain text on this Mac. Save and close the file, then reload keys.")
+                .font(.callout)
+            HStack {
+                Button("Open .env") {
+                    if let editor = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") {
+                        NSWorkspace.shared.open([file], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+                    }
+                }
+                Button("Reload keys") { state.reloadFileKeys() }
             }
         }
     }
