@@ -16,6 +16,9 @@ struct Step: Identifiable, Codable, Equatable {
     var via = ""
     var see: Double?, send: Double?, think: Double?, act: Double?, app: Double?, check: Double?
     var waitedMs: Double?  // confirmation wait inside Act
+    /// Why the step did not run, as the executor reported it ("stale_target").
+    /// History showed a refused click as "Clicked" with nothing to go on.
+    var why: String?
     var totalMs: Double { [see, send, think, act, app, check].compactMap { $0 }.reduce(0, +) }
 }
 
@@ -1281,6 +1284,10 @@ final class AppState: ObservableObject {
 
     func commandDone(_ c: WireCommand, _ out: ExecOutcome) {
         var s = Step(id: c.cmd_id, line: c.line, text: Step.words(for: c.line), status: out.ok ? .done : .failed, ok: out.ok, via: out.via)
+        if !out.ok {
+            s.why = out.error.map { String($0.prefix(200)) }
+            s.text = Step.notDone(s.text, error: out.error)
+        }
         if let w = confirmStarted.removeValue(forKey: c.cmd_id) { s.waitedMs = Date().timeIntervalSince(w) * 1000 }
         TaskBook.record(s, session: brainSession, in: &tasks)
     }
@@ -1299,6 +1306,21 @@ final class AppState: ObservableObject {
 
 extension Step {
     /// Plain words for a command line ("click 712 116" -> "Clicked").
+    /// A step that did not run, in plain words: what it was, and why not.
+    static func notDone(_ words: String, error: String?) -> String {
+        let code = error.map { String($0.prefix { $0 != ":" }) } ?? ""
+        let reason: String
+        switch code {
+        case "stale_target": reason = "the screen changed there before it could act"
+        case "no_frame_mapping": reason = "no screenshot to place it on"
+        case "mode_unavailable": reason = "this mode is not available"
+        case "no_target_app": reason = "the app it works in is not open"
+        case "": reason = "it was not allowed"
+        default: reason = code.replacingOccurrences(of: "_", with: " ")
+        }
+        return "Not done (\(words)): \(reason)"
+    }
+
     static func words(for line: String) -> String {
         guard let c = CommandParser.parse(line)?.command else { return line }
         switch c {

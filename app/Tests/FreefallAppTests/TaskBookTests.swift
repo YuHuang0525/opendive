@@ -96,3 +96,10 @@ private func step(_ id: String, _ line: String) -> Step {
     #expect(!tasks.contains { $0.id == "stale" })
     #expect(tasks.contains { $0.title == "B" && $0.state == "active" })
 }
+
+@Test func aStepThatDidNotRunSaysWhy() {
+    // History showed a refused click as "Clicked", with nothing to say it never happened.
+    #expect(Step.notDone("Clicked", error: "stale_target") == "Not done (Clicked): the screen changed there before it could act")
+    #expect(Step.notDone("Clicked", error: "bad_command: unparsed") == "Not done (Clicked): bad command")
+    #expect(Step.notDone("Clicked", error: nil) == "Not done (Clicked): it was not allowed")
+}

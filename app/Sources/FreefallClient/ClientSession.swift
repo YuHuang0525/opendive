@@ -29,7 +29,12 @@ public struct SessionConfig {
     public var captureEnabled = true
     /// Without an overlay (freefall-client), confirmations are answered by this policy.
     public var autoConfirm: Bool? = nil
-    public var staleMs: Double = 1500
+    /// How old a command's screenshot may be before a change at its target
+    /// refuses it (`stale_target`). 1.5 s was shorter than a planner takes:
+    /// Claude Sonnet's first line arrives 0.6 to 1.7 s after the request, so
+    /// on a screen that never stops moving (a game) most clicks were refused,
+    /// planned again and refused again.
+    public var staleMs: Double = 3000
     /// The companion flies to each pointer or element action. It flies
     /// alongside the action: the action never waits for it to land.
     public var flyToTargets = true

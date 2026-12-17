@@ -2,6 +2,7 @@
 
 import base64
 import math
+import sys
 import uuid
 from contextlib import suppress
 from io import BytesIO
@@ -544,6 +545,13 @@ class SessionBrain(Brain):
             # decides what happens next.
             return
         error = timing.extra.get("error")
+        if error:
+            # In brain.log: the code only, never the line (it can hold typed text).
+            print(
+                f"task {s.current}: {cmd.verb} did not run: {str(error).split(':')[0][:80]}",
+                file=sys.stderr,
+                flush=True,
+            )
         if error and (cmd.verb in draw.ALL_DRAW_VERBS or cmd.verb in READS_ITS_FRAME):
             # A drawing the client could not show (over a password field, too
             # many on screen, drawing paused), or an inspect the client failed:
