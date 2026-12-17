@@ -68,7 +68,7 @@ struct HistoryView: View {
                 Text(t.started.formatted(date: .omitted, time: .shortened)).font(T.caption).foregroundStyle(P.ink3)
             }
             Spacer()
-            Text(formatDuration(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
+            Text(formatDuration(t.duration)).font(T.figure).foregroundStyle(P.ink3)
         }
         .frame(height: 34)
         .accessibilityElement(children: .combine)

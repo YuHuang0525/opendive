@@ -103,8 +103,8 @@ extension OnboardingView {
                         accountRow(cli)
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(OB.line, lineWidth: 1))
+                .background(RoundedRectangle(cornerRadius: 5).fill(OB.card))
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(OB.line, lineWidth: 1))
             }
             Text("Sayfall only asks each tool whether it is signed in. It never opens their sign-in files.")
                 .font(.caption).foregroundStyle(OB.ink2)
@@ -130,7 +130,7 @@ extension OnboardingView {
             Image(systemName: accountIcon(cli)).font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(selected ? OB.actionText : OB.ink)
                 .frame(width: 34, height: 34)
-                .background(RoundedRectangle(cornerRadius: 9).fill(selected ? OB.action : OB.surface))
+                .background(RoundedRectangle(cornerRadius: 5).fill(selected ? OB.action : OB.surface))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -197,7 +197,7 @@ extension OnboardingView {
                     }
                 }
                 .padding(14)
-                .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
+                .background(RoundedRectangle(cornerRadius: 5).fill(OB.card))
             }
         }
     }

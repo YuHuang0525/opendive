@@ -7,15 +7,15 @@ struct SettingsView: View {
     enum Pane: String, CaseIterable, Identifiable {
         case general = "General", voice = "Voice", models = "Models", safety = "Safety", shortcuts = "Shortcuts", privacy = "Privacy", about = "About"
         var id: String { rawValue }
-        var icon: (String, Color) {
+        var icon: String {
             switch self {
-            case .general: return ("gearshape.fill", .gray)
-            case .voice: return ("mic.fill", P.canopy)
-            case .models: return ("cpu", P.sky)
-            case .safety: return ("shield.fill", P.hold)
-            case .shortcuts: return ("command", .gray)
-            case .privacy: return ("lock.fill", P.landed)
-            case .about: return ("info", .gray)
+            case .general: return "gearshape"
+            case .voice: return "waveform"
+            case .models: return "cpu"
+            case .safety: return "hand.raised"
+            case .shortcuts: return "command"
+            case .privacy: return "lock"
+            case .about: return "info.circle"
             }
         }
     }
@@ -35,9 +35,7 @@ struct SettingsView: View {
                 Label {
                     Text(p.rawValue).font(T.body)
                 } icon: {
-                    Image(systemName: p.icon.0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 20, height: 20)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(p.icon.1.opacity(0.85)))
+                    Image(systemName: p.icon).font(.system(size: 13, weight: .medium)).frame(width: 20, height: 20)
                 }
                 .tag(p)
             }
@@ -57,7 +55,7 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .toggleStyle(CanopySwitch())
             .safeAreaInset(edge: .top, spacing: 0) {
-                Text((pane ?? .general).rawValue).font(T.title).foregroundStyle(P.ink)
+                Text((pane ?? .general).rawValue).font(Font(Theme.Typography.captionFont(17))).foregroundStyle(P.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.top, 14)
             }
@@ -83,7 +81,7 @@ struct SettingsView: View {
                     }
                     Text("Careful waits for the screen to settle after every step.").font(T.callout).foregroundStyle(P.ink2)
                 }
-                Toggle("Show the buddy", isOn: $state.showBuddy)
+                Toggle("Show the pointer", isOn: $state.showBuddy)
                 Toggle("Follow my cursor when idle", isOn: $state.followCursor)
             }
             Section(header: FormHeader("Drawing on screen")) {
@@ -267,7 +265,7 @@ struct SettingsView: View {
             }
             Section(header: FormHeader("What the model sees")) {
                 Toggle("Let the model see Sayfall", isOn: $state.letModelSeeFreefall)
-                Text("Off: the buddy, pills and popover are hidden from screen capture.").font(T.callout).foregroundStyle(P.ink2)
+                Text("Off: the pointer, captions and popover are hidden from screen capture.").font(T.callout).foregroundStyle(P.ink2)
             }
             memorySection
             appNotesSection
@@ -539,7 +537,7 @@ struct SettingsView: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    DropMark(size: 36)
+                    SayfallMark(size: 36)
                     VStack(alignment: .leading) {
                         Text("Sayfall").font(T.title)
                         Text("Version \(Sayfall.version). Open source, model-agnostic.").font(T.callout).foregroundStyle(P.ink2)

@@ -10,7 +10,7 @@ public struct DemoStageView: View {
 
     public var body: some View {
         ZStack {
-            Theme.Gradient.altitude
+            Theme.Palette.voice
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 6) {
                     Circle().fill(Color(nsColor: NSColor(hex: 0xFF5F57))).frame(width: 11, height: 11)
@@ -62,10 +62,10 @@ public struct BuddySheetView: View {
     public init() {}
     let states: [(BuddyState, String, String)] = [
         (.idle, "Idle", "Follows your cursor"),
-        (.listening, "Listening", "Rings follow your voice"),
-        (.thinking, "Thinking", "A light shimmer"),
+        (.listening, "Listening", "Bars follow your voice"),
+        (.thinking, "Thinking", "Bars move in a slow wave"),
         (.working, "Working", "Flies, leaves a trail"),
-        (.paused, "Paused", "Amber and still"),
+        (.paused, "Paused", "Orange, with a pause sign"),
         (.error, "Can't find Search", "One shake, plain words"),
         (.done, "Done", "Landed, verified"),
     ]

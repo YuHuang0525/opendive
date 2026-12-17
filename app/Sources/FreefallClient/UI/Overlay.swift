@@ -78,15 +78,19 @@ struct OverlayRootView: View {
                     for d in pose.trail {
                         let p = local(d.point)
                         ctx.fill(Path(ellipseIn: CGRect(x: p.x - d.size / 2, y: p.y - d.size / 2, width: d.size, height: d.size)),
-                                 with: .color(Theme.Palette.canopy.opacity(d.alpha)))
+                                 with: .color(.black.opacity(d.alpha)))
                     }
                 }
                 .allowsHitTesting(false)
             }
             if let r = model.ripple {
                 let k = max(0, (pose.time - r.time) / 0.6)
-                Circle().stroke(Theme.Palette.canopy, lineWidth: 2)
-                    .frame(width: 26, height: 26)
+                // Where a click landed: yellow with a black edge, seen on any app.
+                ZStack {
+                    Rectangle().stroke(.black, lineWidth: 4)
+                    Rectangle().stroke(Theme.Palette.voice, lineWidth: 2)
+                }
+                    .frame(width: 24, height: 24)
                     .scaleEffect(0.4 + 1.2 * k)
                     .opacity(max(0, 0.7 * (1 - k)))
                     .position(local(r.point))
@@ -102,9 +106,8 @@ struct OverlayRootView: View {
                 if let b = model.bubble {
                     let flip = center.x + 24 + 240 > size.width
                     let w: CGFloat = 264, h: CGFloat = 140
-                    // Tail tip sits 16 pt from the body centre (bubble edge 24 pt).
                     let x = flip ? center.x - 16 - w / 2 : center.x + 16 + w / 2
-                    SpeechBubble(bubble: b, time: pose.time, tailOnLeft: !flip)
+                    SpeechBubble(bubble: b, time: pose.time)
                         .frame(width: w, height: h, alignment: flip ? .trailing : .leading)
                         .position(x: x, y: center.y)
                         .allowsHitTesting(false)
@@ -187,6 +190,7 @@ struct InkLayer: View {
     /// A bubble below the target (above it near the bottom edge), kept on screen.
     static func label(_ c: inout GraphicsContext, _ text: String, near r: CGRect, size: CGSize, color: Color) {
         guard !text.isEmpty else { return }
+        let spoken = color == Theme.Palette.voice
         let t = c.resolve(Text(text).font(Theme.Typography.headline).foregroundColor(.white))
         let m = t.measure(in: CGSize(width: 280, height: 60))
         let w = m.width + 20, h = m.height + 10
@@ -194,7 +198,7 @@ struct InkLayer: View {
         let x = min(max(8, r.midX - w / 2), size.width - w - 8)
         let y = below ? r.maxY + 10 : r.minY - 10 - h
         let box = CGRect(x: x, y: y, width: w, height: h)
-        c.fill(Path(roundedRect: box, cornerRadius: h / 2), with: .color(color))
+        c.fill(Path(box), with: .color(spoken ? Theme.Palette.caption : color))
         c.draw(t, in: box.insetBy(dx: 10, dy: 5))
     }
 }

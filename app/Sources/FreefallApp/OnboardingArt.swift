@@ -3,16 +3,16 @@ import FreefallClient
 import FreefallCore
 import SwiftUI
 
-// Decorative art for the onboarding sky band.
+// The pictures on the onboarding stage.
 // All of it is hidden from VoiceOver; every fact it shows is also in text.
 
 private let paper = Color(nsColor: NSColor(hex: 0xFFFFFF))
-private let paperInk = Color(nsColor: NSColor(hex: 0x15171C))
-private let paperInk2 = Color(nsColor: NSColor(hex: 0x50555F))
-private let paperLine = Color(nsColor: NSColor(hex: 0xD5D8DE))
-private let orange = Color(nsColor: NSColor(hex: 0xC93C12))
+private let paperInk = Color(nsColor: NSColor(hex: 0x111111))
+private let paperInk2 = Color(nsColor: NSColor(hex: 0x505050))
+private let paperLine = Color(nsColor: NSColor(hex: 0xD4D4D4))
+private let mark = Color.black
 
-/// White chip on the sky, with an optional selected ring and check.
+/// White chip on the stage, with an optional selected ring and check.
 private struct SkyChip: View {
     let text: String
     var icon: String?
@@ -21,18 +21,17 @@ private struct SkyChip: View {
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.system(size: 12, weight: .semibold)) }
             Text(text).font(.system(size: 13, weight: .semibold))
-            if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(orange) }
+            if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(mark) }
         }
         .foregroundStyle(paperInk)
         .padding(.horizontal, 13).frame(height: 32)
-        .background(Capsule().fill(paper.opacity(on ? 1 : 0.88)))
-        .overlay(Capsule().stroke(on ? orange : Color.clear, lineWidth: 2))
-        .shadow(color: .black.opacity(0.12), radius: 6, y: 3)
+        .background(Rectangle().fill(paper))
+        .overlay(Rectangle().stroke(on ? mark : Color.clear, lineWidth: 2))
         .fixedSize()
     }
 }
 
-/// A small app window on the sky.
+/// A small app window on the stage.
 private struct MiniWindow<Content: View>: View {
     var width: CGFloat
     var height: CGFloat
@@ -48,8 +47,7 @@ private struct MiniWindow<Content: View>: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: width, height: height)
-        .background(RoundedRectangle(cornerRadius: 10).fill(paper))
-        .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
+        .background(RoundedRectangle(cornerRadius: 5).fill(paper))
     }
 }
 
@@ -67,9 +65,9 @@ struct ShareArt: View {
             ZStack {
                 if privateApp != nil {
                     // Every other window is blacked out before anything is sent.
-                    RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.82))
+                    RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(0.82))
                         .frame(width: 150, height: 96).offset(x: -46, y: -18)
-                    RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.82))
+                    RoundedRectangle(cornerRadius: 5).fill(Color.black.opacity(0.82))
                         .frame(width: 120, height: 80).offset(x: 62, y: 26)
                 }
                 MiniWindow(width: 190, height: 112) {
@@ -82,12 +80,12 @@ struct ShareArt: View {
                 Text(privateApp.map { "Only \($0)" } ?? "Your screen")
                     .font(.system(size: 12, weight: .bold)).foregroundStyle(paperInk)
                     .padding(.horizontal, 9).frame(height: 22)
-                    .background(Capsule().fill(paper)).overlay(Capsule().stroke(paperLine))
-                    .offset(y: 64)
+                    .background(Rectangle().fill(paper)).overlay(Rectangle().stroke(mark, lineWidth: 1))
+                    .offset(y: 56)
             }
             HStack(spacing: 6) {
-                ForEach(0..<5) { _ in Circle().fill(Color.white.opacity(0.9)).frame(width: 5, height: 5) }
-                Image(systemName: "arrowtriangle.right.fill").font(.system(size: 12)).foregroundStyle(.white)
+                ForEach(0..<5) { _ in Circle().fill(mark).frame(width: 5, height: 5) }
+                Image(systemName: "arrowtriangle.right.fill").font(.system(size: 12)).foregroundStyle(mark)
             }
             VStack(alignment: .leading, spacing: 8) {
                 if recipients.isEmpty {
@@ -104,7 +102,7 @@ struct ShareArt: View {
 struct PermissionsArt: View {
     let granted: [Bool]
     var body: some View {
-        HStack(spacing: 26) {
+        HStack(spacing: 22) {
             tile("hand.tap.fill", "Act", granted[0])
             tile("rectangle.dashed.badge.record", "See", granted[1])
             tile("mic.fill", "Hear", granted[2])
@@ -116,22 +114,20 @@ struct PermissionsArt: View {
         VStack(spacing: 8) {
             Image(systemName: icon).font(.system(size: 30, weight: .semibold)).foregroundStyle(paperInk)
                 .frame(width: 78, height: 78)
-                .background(RoundedRectangle(cornerRadius: 20).fill(paper))
+                .background(RoundedRectangle(cornerRadius: 5).fill(paper))
                 .overlay(alignment: .topTrailing) {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle.dashed")
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(on ? Color(nsColor: NSColor(hex: 0x137A50)) : paperInk2)
+                        .foregroundStyle(on ? Color(nsColor: NSColor(hex: 0x0F6B35)) : paperInk2)
                         .background(Circle().fill(paper))
                         .offset(x: 7, y: -7)
                 }
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 5)
             Text(word).font(.system(size: 13, weight: .bold)).foregroundStyle(paperInk)
-                .padding(.horizontal, 9).frame(height: 22).background(Capsule().fill(paper.opacity(0.9)))
         }
     }
 }
 
-/// The practice directory with the Drop doing the search (first try).
+/// The practice directory with the pointer doing the search (first try).
 struct PracticeStage: View {
     let phase: GuidePhase
 
@@ -139,7 +135,7 @@ struct PracticeStage: View {
     // (header 14 + 17, gap 10, field 28 high).
     static let card = CGRect(x: 150, y: 22, width: 380, height: 126)
     static let field = CGPoint(x: 150 + 16 + 150, y: 22 + 14 + 17 + 10 + 14)
-    /// Near the button's right edge, so the Drop does not hide its label.
+    /// Near the button's right edge, so the pointer does not hide its label.
     static let search = CGPoint(x: 150 + 16 + 230 + 8 + 66, y: 22 + 14 + 17 + 10 + 20)
     static let rest = CGPoint(x: 610, y: 116)
 
@@ -182,45 +178,36 @@ struct PracticeStage: View {
                     }
                     .padding(.horizontal, 9).frame(width: 230, height: 28)
                     .background(RoundedRectangle(cornerRadius: 7).fill(paper))
-                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(phase == .clickField || phase == .typing ? orange : paperLine,
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(phase == .clickField || phase == .typing ? mark : paperLine,
                                                                       lineWidth: phase == .clickField || phase == .typing ? 2 : 1))
                     Text("Search").font(.system(size: 13, weight: .semibold)).foregroundStyle(paperInk)
                         .frame(width: 76, height: 28)
-                        .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: NSColor(hex: 0xEEF0F3))))
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(phase == .pressSearch ? orange : paperLine,
+                        .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: NSColor(hex: 0xEDEDED))))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(phase == .pressSearch ? mark : paperLine,
                                                                           lineWidth: phase == .pressSearch ? 2 : 1))
                 }
                 HStack(spacing: 6) {
                     if phase == .done {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(nsColor: NSColor(hex: 0x137A50)))
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(nsColor: NSColor(hex: 0x0F6B35)))
                     }
-                    Text(result).font(.system(size: 12, design: .monospaced)).foregroundStyle(paperInk2)
+                    Text(result).font(.system(size: 12)).foregroundStyle(paperInk2)
                 }
             }
             .padding(.horizontal, 16).padding(.top, 14)
             .frame(width: Self.card.width, height: Self.card.height, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(paper))
-            .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+            .background(RoundedRectangle(cornerRadius: 5).fill(paper))
             .offset(x: Self.card.minX, y: Self.card.minY)
 
             if phase == .asked {
-                Text("\u{201C}Search the directory for Jev\u{201D}")
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(paperInk)
-                    .padding(.horizontal, 12).frame(height: 32)
-                    .background(Capsule().fill(paper))
-                    .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
-                    .fixedSize()
+                Caption("Search the directory for Jev", role: .you, maxWidth: 220)
                     .offset(x: 470, y: 64)
             }
-            // The Drop's tip sits on the target.
+            // The pointer's tip sits on the target.
             BuddyView(state: buddy).scaleEffect(1.4)
                 .frame(width: 28, height: 28)
                 .offset(x: target.x - 4, y: target.y - 4)
             if phase.running && phase != .asked {
-                Text(phase.caption).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, 10).frame(height: 26)
-                    .background(Capsule().fill(orange))
-                    .fixedSize()
+                Caption(phase.caption, role: .app, font: Theme.Typography.captionFont(12), maxWidth: 220)
                     .offset(x: target.x + 30, y: target.y + 22)
             }
         }

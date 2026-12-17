@@ -13,41 +13,30 @@ public enum Theme {
     }
 
     public enum Palette {
-        public static let canopy = dynamic(0xFF6233, 0xFF7246)
-        public static let canopyHi = dynamic(0xFF8F61, 0xFF9C73)
-        public static let canopyDeep = dynamic(0xE34A1C, 0xF0582B)
-        public static let canopySoft = dynamic(0xFF6233, 0xFF7246, la: 0.12, da: 0.16)
-        public static let sky = dynamic(0x5E9BFF, 0x7EAFFF)
-        public static let hold = dynamic(0xF2A600, 0xFFBB2E)
-        public static let holdDeep = dynamic(0xD48A00, 0xE8A010)
-        public static let cutaway = dynamic(0xE3365A, 0xFF5577)
-        public static let landed = dynamic(0x1FA971, 0x38C98B)
-        public static let ink = dynamic(0x15171C, 0xF3F4F7)
-        public static let ink2 = dynamic(0x5A606C, 0xA4A9B5)
-        public static let ink3 = dynamic(0x8C919C, 0x6D7380)
-        public static let hairline = dynamic(0x15171C, 0xFFFFFF, la: 0.10, da: 0.09)
-        public static let hairlineStrong = dynamic(0x15171C, 0xFFFFFF, la: 0.16, da: 0.16)
-        public static let surface = dynamic(0xFFFFFF, 0x1D1F26)
-        public static let surfaceSunken = dynamic(0xF2F3F5, 0x15171C)
-        public static let materialTint = dynamic(0xFFFFFF, 0x1E2028, la: 0.72, da: 0.78)
-        public static let stratos = Color(nsColor: NSColor(hex: 0x0E1222))
-    }
-
-    public enum Gradient {
-        public static func colors(for s: BuddyState) -> [Color] {
-            switch s {
-            case .waiting, .paused: return [Palette.hold.opacity(0.85), Palette.hold, Palette.holdDeep]
-            case .error: return [Palette.cutaway.opacity(0.85), Palette.cutaway, Palette.cutaway]
-            default: return [Palette.canopyHi, Palette.canopy, Palette.canopyDeep]
-            }
-        }
-        public static func body(for s: BuddyState) -> LinearGradient {
-            LinearGradient(colors: colors(for: s), startPoint: .topLeading, endPoint: .bottomTrailing)
-        }
-        /// Altitude: high (cool) to horizon (warm), for onboarding art.
-        public static let altitude = LinearGradient(
-            colors: [Color(nsColor: NSColor(hex: 0x8DB3EC)), Color(nsColor: NSColor(hex: 0xC9D3EA)), Color(nsColor: NSColor(hex: 0xF6C9A8)), Color(nsColor: NSColor(hex: 0xF4A27C))],
-            startPoint: .top, endPoint: .bottom)
+        /// The user's voice, and the one bright colour. Always with black, never text on white.
+        public static let voice = Color(nsColor: NSColor(hex: 0xFFDD00))
+        /// The box captions sit on.
+        public static let caption = Color.black
+        /// The accent for controls and marks on ordinary surfaces: black by day, yellow at night.
+        public static let canopy = dynamic(0x111111, 0xFFDD00)
+        /// Text and symbols on `canopy`.
+        public static let onCanopy = dynamic(0xFFFFFF, 0x111111)
+        public static let canopyHi = dynamic(0x4A4A4A, 0xFFEA70)
+        public static let canopyDeep = dynamic(0x000000, 0xE0C200)
+        public static let canopySoft = dynamic(0xFFDD00, 0xFFDD00, la: 0.55, da: 0.22)
+        public static let sky = dynamic(0x00738A, 0x56D6EA)
+        public static let hold = dynamic(0xE8590C, 0xFF8A3D)
+        public static let cutaway = dynamic(0xD11A3A, 0xFF6076)
+        public static let landed = dynamic(0x14803F, 0x45D07C)
+        public static let ink = dynamic(0x111111, 0xF5F5F5)
+        public static let ink2 = dynamic(0x555555, 0xB4B4B4)
+        public static let ink3 = dynamic(0x7A7A7A, 0x8A8A8A)
+        public static let hairline = dynamic(0x000000, 0xFFFFFF, la: 0.10, da: 0.10)
+        public static let hairlineStrong = dynamic(0x000000, 0xFFFFFF, la: 0.20, da: 0.20)
+        public static let surface = dynamic(0xFFFFFF, 0x1E1E1E)
+        public static let surfaceSunken = dynamic(0xF0F0F0, 0x2A2A2A)
+        public static let materialTint = dynamic(0xFFFFFF, 0x1E1E1E, la: 1, da: 1)
+        public static let stratos = Color.black
     }
 
     public enum Typography {
@@ -59,13 +48,18 @@ public enum Theme {
         public static let label = Font.system(size: 12, weight: .semibold)
         public static let callout = Font.system(size: 12)
         public static let caption = Font.system(size: 11, weight: .medium)
+        /// Times and counts: digits that keep their width, in the same face as the rest.
+        public static let figure = Font.system(size: 11, weight: .medium).monospacedDigit()
+        /// Captions and titles: a wide, firm cut, like a voice that carries.
+        public static func captionFont(_ size: CGFloat) -> NSFont { .systemFont(ofSize: size, weight: .semibold, width: .expanded) }
         public static let mono = Font.system(size: 11, design: .monospaced)
         public static let monoStrong = Font.system(size: 11, weight: .semibold, design: .monospaced)
     }
 
     public enum Radius {
-        public static let bubble: CGFloat = 14, popover: CGFloat = 14, window: CGFloat = 12, card: CGFloat = 10
-        public static let field: CGFloat = 8, button: CGFloat = 7, segment: CGFloat = 7, keycap: CGFloat = 8
+        // Captions have square corners; things you press are barely rounded.
+        public static let bubble: CGFloat = 6, popover: CGFloat = 10, window: CGFloat = 10, card: CGFloat = 6
+        public static let field: CGFloat = 5, button: CGFloat = 5, segment: CGFloat = 4, keycap: CGFloat = 4
     }
 
     public enum Space {
@@ -116,7 +110,7 @@ public enum Theme {
     }
 }
 
-/// What the Drop shows. One mapping from protocol labels, in one place.
+/// What the pointer shows. One mapping from protocol labels, in one place.
 public enum BuddyState: String, CaseIterable, Sendable {
     case idle, listening, thinking, working, waiting, paused, error, done
 
@@ -150,6 +144,18 @@ public enum BuddyState: String, CaseIterable, Sendable {
         case .error: return Theme.Palette.cutaway
         case .done: return Theme.Palette.landed
         default: return Theme.Palette.canopy
+        }
+    }
+
+    /// The pointer's body. It is black while Sayfall listens and thinks and
+    /// turns yellow when it acts, so "it is doing something" reads at a glance.
+    public var fill: Color {
+        switch self {
+        case .working: return Theme.Palette.voice
+        case .waiting, .paused: return Color(nsColor: NSColor(hex: 0xE8590C))
+        case .error: return Color(nsColor: NSColor(hex: 0xD11A3A))
+        case .done: return Color(nsColor: NSColor(hex: 0x14803F))
+        default: return Theme.Palette.caption
         }
     }
 }

@@ -105,7 +105,7 @@ enum DrawMetrics {
 extension DrawItem {
     var color: Color {
         if let c = DrawColor.rgba(spec.color) { return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: c.a) }
-        return Theme.Palette.canopy
+        return Theme.Palette.voice
     }
 
     var lineWidth: CGFloat {
@@ -243,12 +243,8 @@ enum DrawRenderer {
                 c.stroke(path, with: .color(color.opacity(0.38)), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
                 break
             }
-            // Soft glow, a dark halo for light backgrounds, then the ink.
-            c.drawLayer { l in
-                l.addFilter(.blur(radius: 5))
-                l.stroke(path, with: .color(color.opacity(0.55)), style: StrokeStyle(lineWidth: w + 5, lineCap: .round, lineJoin: .round))
-            }
-            c.stroke(path, with: .color(.black.opacity(0.28)), style: StrokeStyle(lineWidth: w + 2.5, lineCap: .round, lineJoin: .round))
+            // A black edge, as around subtitles, then the ink: readable on any app.
+            c.stroke(path, with: .color(.black.opacity(0.85)), style: StrokeStyle(lineWidth: w + 2.5, lineCap: .round, lineJoin: .round))
             c.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: w, lineCap: .round, lineJoin: .round))
             if (item.spec.shape == .box || item.spec.shape == .highlight), k >= 1 {
                 c.fill(full, with: .color(color.opacity(0.08)))
@@ -277,21 +273,23 @@ enum DrawRenderer {
         tip.addLine(to: l)
         tip.addLine(to: r)
         tip.closeSubpath()
-        c.stroke(tip, with: .color(.black.opacity(0.28)), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+        c.stroke(tip, with: .color(.black.opacity(0.85)), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
         c.fill(tip, with: .color(color))
     }
 
     static func pill(_ text: String, icon: String?, at anchor: CGPoint, color: Color, in c: inout GraphicsContext) {
         guard !text.isEmpty else { return }
         let r = DrawMetrics.labelRect(text, icon: icon, at: anchor)
-        let shape = Path(roundedRect: r, cornerRadius: r.height / 2)
+        let shape = Path(r)
+        // Sayfall speaking is a caption, white on black; a colour the user asked for fills the box.
+        let spoken = color == Theme.Palette.voice
         c.drawLayer { l in
             l.addFilter(.shadow(color: .black.opacity(0.25), radius: 4, y: 2))
-            l.fill(shape, with: .color(color))
+            l.fill(shape, with: .color(spoken ? Theme.Palette.caption : color))
         }
-        c.stroke(shape, with: .color(.white.opacity(0.85)), lineWidth: 1)
+        c.stroke(shape, with: .color(.white.opacity(spoken ? 0.28 : 0.85)), lineWidth: 1)
         var x = r.minX + 8
-        mark(at: CGPoint(x: x + DrawMetrics.mark / 2, y: r.midY), disc: .white, ink: color, in: &c)
+        mark(at: CGPoint(x: x + DrawMetrics.mark / 2, y: r.midY), disc: spoken ? color : .white, ink: spoken ? .black : color, in: &c)
         x += DrawMetrics.markSpan + 2
         if let icon {
             let img = c.resolve(Image(systemName: icon))
@@ -303,20 +301,23 @@ enum DrawRenderer {
     }
 
     static func text(_ s: String, at p: CGPoint, color: Color, in c: inout GraphicsContext) {
-        mark(at: CGPoint(x: p.x + DrawMetrics.mark / 2, y: p.y), disc: color, ink: .white, in: &c)
+        mark(at: CGPoint(x: p.x + DrawMetrics.mark / 2, y: p.y), disc: color, ink: color == Theme.Palette.voice ? .black : .white, in: &c)
         var l = c
         l.addFilter(.shadow(color: .black.opacity(0.55), radius: 2))
         l.draw(l.resolve(Text(s).font(Font(DrawMetrics.textFont)).foregroundColor(color)),
                at: CGPoint(x: p.x + DrawMetrics.markSpan, y: p.y), anchor: .leading)
     }
 
-    /// The Sayfall mark: a small disc with an "F", the same on every drawn word.
+    /// The Sayfall mark: a small block with the three voice bars, the same on
+    /// every drawn word, so nothing it draws passes for a system message.
     static func mark(at p: CGPoint, disc: Color, ink: Color, in c: inout GraphicsContext) {
         let d = DrawMetrics.mark
         let r = CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)
-        c.fill(Path(ellipseIn: r), with: .color(disc))
-        let f = c.resolve(Text("F").font(.system(size: 9.5, weight: .heavy, design: .rounded)).foregroundColor(ink))
-        c.draw(f, at: p)
+        c.fill(Path(roundedRect: r, cornerRadius: d * 0.2), with: .color(disc))
+        for (i, h) in [0.28, 0.6, 0.28].enumerated() {
+            let w = d * 0.13, x = p.x + CGFloat(i - 1) * w * 1.85
+            c.fill(Path(roundedRect: CGRect(x: x - w / 2, y: p.y - d * h / 2, width: w, height: d * h), cornerRadius: w / 2), with: .color(ink))
+        }
     }
 
     static func badge(_ item: DrawItem, in c: inout GraphicsContext, progress k: Double, reduce: Bool, bounds: CGRect? = nil) {
@@ -324,13 +325,14 @@ enum DrawRenderer {
         // A small pop: 0.6 -> 1.08 -> 1.
         let s = reduce ? 1 : (k < 0.7 ? 0.6 + 0.48 * k / 0.7 : 1.08 - 0.08 * (k - 0.7) / 0.3)
         let d = DrawMetrics.badge * s
+        let spoken = item.color == Theme.Palette.voice
         let r = CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)
         c.drawLayer { l in
             l.addFilter(.shadow(color: .black.opacity(0.3), radius: 4, y: 2))
-            l.fill(Path(ellipseIn: r), with: .color(item.color))
+            l.fill(Path(ellipseIn: r), with: .color(spoken ? Theme.Palette.caption : item.color))
         }
-        c.stroke(Path(ellipseIn: r), with: .color(.white), lineWidth: 2)
-        let n = c.resolve(Text("\(item.spec.step ?? 1)").font(.system(size: 13 * s, weight: .bold, design: .rounded)).foregroundColor(.white))
+        c.stroke(Path(ellipseIn: r), with: .color(spoken ? item.color : .white), lineWidth: 2)
+        let n = c.resolve(Text("\(item.spec.step ?? 1)").font(.system(size: 13 * s, weight: .bold)).foregroundColor(.white))
         c.draw(n, at: p)
         if let label = item.spec.text, !label.isEmpty, k > 0.5 {
             var a = DrawMetrics.labelAnchor(for: item, bounds: bounds)
@@ -372,7 +374,21 @@ enum DrawRenderer {
     }
 }
 
-/// A small capsule button on the answer card.
+/// Yellow is never text or a symbol on a light card: it becomes the surface's accent there.
+func cardAccent(_ c: Color) -> Color { c == Theme.Palette.voice ? Theme.Palette.canopy : c }
+
+/// Who is speaking, at the top of every card.
+struct CardMark: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            VoiceBars(.still, color: Theme.Palette.voice, bar: 1.8, height: 8)
+                .frame(width: 16, height: 14).background(Rectangle().fill(Theme.Palette.caption))
+            Text("Sayfall").font(Theme.Typography.caption).foregroundStyle(Theme.Palette.ink2)
+        }
+    }
+}
+
+/// A small button on the answer card.
 struct CardButton: View {
     let title: String?
     let symbol: String
@@ -388,8 +404,8 @@ struct CardButton: View {
         .foregroundStyle(Theme.Palette.ink2)
         .padding(.horizontal, title == nil ? 6 : 8)
         .frame(height: 22)
-        .background(Capsule().fill(Theme.Palette.ink.opacity(hover ? 0.12 : 0.06)))
-        .contentShape(Capsule())
+        .background(RoundedRectangle(cornerRadius: 3).fill(Theme.Palette.ink.opacity(hover ? 0.14 : 0.07)))
+        .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture(perform: action)
         .help(help)
@@ -409,8 +425,8 @@ struct NoteCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
-                Image(systemName: icon ?? "text.bubble.fill").foregroundStyle(accent).font(.system(size: 11, weight: .semibold))
-                Text("Sayfall").font(Theme.Typography.caption).foregroundStyle(Theme.Palette.ink2)
+                if let icon { Image(systemName: icon).foregroundStyle(cardAccent(accent)).font(.system(size: 11, weight: .semibold)) }
+                CardMark()
             }
             .frame(height: DrawMetrics.cardHeader - 4)
             Text(text).font(Font(DrawMetrics.cardFont)).foregroundStyle(Theme.Palette.ink)
@@ -420,9 +436,6 @@ struct NoteCard: View {
         .accessibilityLabel("Sayfall note: \(text)")
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3).padding(.vertical, 8).padding(.leading, 4)
-        }
         .floatingSurface(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 }
@@ -439,8 +452,8 @@ struct AnswerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: icon ?? "text.bubble.fill").foregroundStyle(accent).font(.system(size: 12, weight: .semibold))
-                Text("Sayfall").font(Theme.Typography.caption).foregroundStyle(Theme.Palette.ink2)
+                CardMark()
+                if let icon { Image(systemName: icon).foregroundStyle(cardAccent(accent)).font(.system(size: 12, weight: .semibold)) }
                 Spacer()
                 // Plain SwiftUI taps (no AppKit buttons): the same in the panel and in offscreen renders.
                 CardButton(title: copied ? "Copied" : "Copy", symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy the answer") {
@@ -501,13 +514,13 @@ struct AnswerCard: View {
             inline(t).font(.system(size: 13)).foregroundStyle(Theme.Palette.ink).fixedSize(horizontal: false, vertical: true)
         case .bullet(let t):
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Circle().fill(accent).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                Circle().fill(cardAccent(accent)).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 inline(t).font(.system(size: 13)).foregroundStyle(Theme.Palette.ink).fixedSize(horizontal: false, vertical: true)
             }
         case .numbered(let n, let t):
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Text("\(n)").font(.system(size: 11, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    .frame(width: 18, height: 18).background(Circle().fill(accent))
+                Text("\(n)").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.Palette.onCanopy)
+                    .frame(width: 18, height: 18).background(Circle().fill(Theme.Palette.canopy))
                 inline(t).font(.system(size: 13)).foregroundStyle(Theme.Palette.ink).fixedSize(horizontal: false, vertical: true)
             }
         case .code(let t):

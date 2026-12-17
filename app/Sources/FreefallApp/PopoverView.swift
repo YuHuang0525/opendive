@@ -26,18 +26,17 @@ struct PopoverView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
+            stage
             if let note = state.brainNote, state.status != .connected {
-                brainProblem(note).padding(.horizontal, 14).padding(.bottom, 10)
+                brainProblem(note).padding(.horizontal, 14).padding(.top, 10)
             }
             if state.status == .connected {
-                sending.padding(.horizontal, 14).padding(.bottom, 10)
+                sending.padding(.horizontal, 14).padding(.top, 10)
             }
             if let offer = state.modelOffer {
-                modelOffer(offer).padding(.horizontal, 14).padding(.bottom, 10)
+                modelOffer(offer).padding(.horizontal, 14).padding(.top, 10)
             }
-            askField.padding(.horizontal, 14)
-            talkHint.padding(.horizontal, 14).padding(.top, 6)
+            talkHint.padding(.horizontal, 14).padding(.top, 10)
             if let note = state.talkMovedNote ?? state.shortcutNote {
                 shortcutNotice(note, dismissable: state.talkMovedNote != nil).padding(.horizontal, 14).padding(.top, 6)
             }
@@ -142,18 +141,37 @@ struct PopoverView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The top of the box is the screen: who is speaking, and where to answer.
+    var stage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            caption.frame(maxWidth: .infinity, minHeight: 44, alignment: .bottomLeading)
+            askField
+        }
+        .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 14)
+        .background(P.caption)
+    }
+
+    /// The user's request in yellow while it runs; otherwise Sayfall's line in white.
+    var caption: some View {
+        let asked = state.current?.title
+        let line = asked ?? (state.listening || state.live ? "I\u{2019}m listening." : "What should I do?")
+        return Caption(line, role: asked == nil ? .app : .you, font: Theme.Typography.captionFont(17), maxWidth: 332,
+                       boxed: false, limit: 3)
+    }
+
     var header: some View {
         HStack(spacing: 8) {
-            DropMark(size: 16)
-            Text("Sayfall").font(T.headline).foregroundStyle(P.ink)
+            Text("Sayfall").font(T.headline).foregroundStyle(.white)
             Spacer()
             HStack(spacing: 5) {
                 Circle().fill(statusText.1).frame(width: 6, height: 6)
-                Text(statusText.0).font(T.caption).foregroundStyle(P.ink2)
+                Text(statusText.0).font(T.caption).foregroundStyle(.white.opacity(0.8))
             }
+            .environment(\.colorScheme, .dark)
             .accessibilityElement(children: .combine)
             Button(action: openSettings) {
-                Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(P.ink2).frame(width: 24, height: 24)
+                Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(.white.opacity(0.8)).frame(width: 24, height: 24)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
@@ -161,31 +179,39 @@ struct PopoverView: View {
     }
 
     var askField: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Button { state.listening ? state.stopListening() : state.startListening() } label: {
-                ZStack {
-                    Circle().fill(state.listening ? P.canopy : Color.clear)
-                    Circle().stroke(state.listening ? Color.clear : P.canopy, lineWidth: 1.2)
-                    Image(systemName: "mic.fill").font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(state.listening ? .white : P.canopy)
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !state.listening)) { ctx in
+                    VoiceBars(state.listening ? .voice : .still, level: state.overlay.model.micLevel,
+                              time: ctx.date.timeIntervalSinceReferenceDate, color: .black, bar: 3, height: 15)
                 }
-                .frame(width: 28, height: 28)
+                .frame(width: 34, height: 30)
+                .background(RoundedRectangle(cornerRadius: 3).fill(P.voice))
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(state.listening ? "Stop listening" : "Talk")
             .help("Talk: hold \(state.companion.talk.display)")
-            TextField("Ask Sayfall to do something", text: $state.draft)
+            TextField("Ask Sayfall to do something", text: $state.draft, prompt: Text(""))
                 .textFieldStyle(.plain)
                 .font(T.body)
-                .foregroundStyle(P.ink)
+                .foregroundStyle(.white)
+                .tint(P.voice)
                 .focused($askFocused)
                 .onSubmit { state.ask(state.draft) }
+                .overlay(alignment: .leading) {  // AppKit draws its own prompt too faintly on black
+                    if state.draft.isEmpty {
+                        Text("Or type it here").font(T.body).foregroundStyle(.white.opacity(0.72))
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 8)
-        .frame(height: 40)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.field).fill(P.surfaceSunken))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(askFocused ? P.canopy.opacity(0.6) : P.hairline, lineWidth: askFocused ? 1.5 : 0.5))
+        .padding(.leading, 4)
+        .padding(.trailing, 10)
+        .frame(height: 38)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.field).fill(.white.opacity(0.14)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(askFocused ? P.voice : .clear, lineWidth: 1.5))
+        .environment(\.colorScheme, .dark)
     }
 
     /// The talk shortcut, in words, right under the field (users asked for a
@@ -236,7 +262,7 @@ struct PopoverView: View {
             Circle().fill(state.live ? P.canopy : P.ink3).frame(width: 6, height: 6)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Live").font(T.label).foregroundStyle(P.ink)
-                Text(state.live ? (state.liveDetail ?? "Listening and watching") : "Talk while it watches and acts")
+                Text(state.live ? (state.liveDetail ?? "Your microphone is on") : "Keep the microphone on and just talk")
                     .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
             }
             Spacer()
@@ -281,25 +307,23 @@ struct PopoverView: View {
     func now(_ t: TaskRecord) -> some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
             VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(text: "Now")
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Text(t.title).font(T.headline).foregroundStyle(P.ink).lineLimit(1)
-                        Spacer()
-                        Text(elapsed(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink2)
-                        Button { state.stop() } label: {
-                            HStack(spacing: 4) {
-                                RoundedRectangle(cornerRadius: 1.5).fill(P.cutaway).frame(width: 7, height: 7)
-                                Text("Stop").font(T.label).foregroundStyle(P.ink)
-                            }
-                            .padding(.horizontal, 7).frame(height: 22)
-                            .background(Capsule().fill(P.surface))
-                            .overlay(Capsule().stroke(P.hairlineStrong, lineWidth: 0.5))
+                HStack(spacing: 10) {
+                    Text("Now").font(T.caption).foregroundStyle(P.ink3)
+                    Spacer()
+                    Text(elapsed(t.duration)).font(T.figure).foregroundStyle(P.ink2)
+                    Button { state.stop() } label: {
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 1).fill(P.onCanopy).frame(width: 7, height: 7)
+                            Text("Stop").font(T.label).foregroundStyle(P.onCanopy)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Stop task")
+                        .padding(.horizontal, 9).frame(height: 24)
+                        .background(RoundedRectangle(cornerRadius: Theme.Radius.segment).fill(P.canopy))
+                        .contentShape(Rectangle())
                     }
-                    .padding(.bottom, 8)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Stop task")
+                }
+                VStack(alignment: .leading, spacing: 0) {
                     ZStack(alignment: .topLeading) {
                         Rectangle().fill(P.hairlineStrong).frame(width: 1).padding(.leading, 7.5).padding(.vertical, 8)
                         VStack(alignment: .leading, spacing: 0) {
@@ -324,9 +348,9 @@ struct PopoverView: View {
                 .foregroundStyle(s.status == .todo ? P.ink3 : P.ink).lineLimit(1)
             Spacer()
             if s.status == .waiting {
-                Text("in \(state.countdown) s").font(T.mono).foregroundStyle(P.hold)
+                Text("in \(state.countdown) s").font(T.figure).foregroundStyle(P.hold)
             } else if s.totalMs > 0 {
-                Text(String(format: "%.1f s", s.totalMs / 1000)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
+                Text(String(format: "%.1f s", s.totalMs / 1000)).font(T.figure).foregroundStyle(P.ink3)
             }
         }
         .frame(height: 24)
@@ -345,7 +369,7 @@ struct PopoverView: View {
                     StepGlyph(status: t.landed ? .done : .failed)
                     Text(t.title).font(T.body).foregroundStyle(P.ink).lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Text(formatDuration(t.duration)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
+                    Text(formatDuration(t.duration)).font(T.figure).foregroundStyle(P.ink3)
                     Text(ago(t.started)).font(T.caption).foregroundStyle(P.ink3).frame(width: 34, alignment: .trailing)
                 }
                 .frame(height: 26)

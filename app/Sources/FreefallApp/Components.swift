@@ -5,14 +5,11 @@ import SwiftUI
 typealias P = Theme.Palette
 typealias T = Theme.Typography
 
-/// The Drop as a brand mark.
-struct DropMark: View {
-    var size: CGFloat = 16
+/// The pointer as a brand mark, drawn as it looks on screen.
+struct SayfallMark: View {
+    var size: CGFloat = 18
     var body: some View {
-        DropShape().fill(Theme.Gradient.body(for: .idle))
-            .overlay(DropShape().stroke(.white.opacity(0.9), lineWidth: 1))
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        BuddyView(state: .idle).scaleEffect(size / 28).frame(width: size, height: size)
     }
 }
 
@@ -25,12 +22,12 @@ struct Keycap: View {
             .foregroundStyle(P.ink2)
             .padding(.horizontal, 6)
             .frame(height: 20)
-            .background(RoundedRectangle(cornerRadius: 5).fill(P.surface))
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(lit ? P.canopy : P.hairlineStrong, lineWidth: lit ? 1.5 : 0.5))
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.keycap).fill(P.surface))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.keycap).stroke(lit ? P.canopy : P.hairlineStrong, lineWidth: lit ? 1.5 : 0.5))
     }
 }
 
-/// Dry-run | Background | Drive | Guide, styled like the mock (white selected segment on a sunken track).
+/// Dry-run | Background | Drive | Guide: the chosen one is a solid block.
 struct ModeSegments: View {
     @Binding var mode: InputMode
     var driveAllowed: Bool
@@ -41,13 +38,12 @@ struct ModeSegments: View {
                 Button { if !disabled { mode = m } } label: {
                     Text(m.title)
                         .font(.system(size: 12, weight: mode == m ? .semibold : .regular))
-                        .foregroundStyle(disabled ? P.ink3 : P.ink)
+                        .foregroundStyle(mode == m ? P.onCanopy : disabled ? P.ink3 : P.ink)
                         .frame(maxWidth: .infinity)
                         .frame(height: 24)
                         .background {
                             if mode == m {
-                                RoundedRectangle(cornerRadius: Theme.Radius.segment).fill(P.surface)
-                                    .shadow(color: .black.opacity(0.08), radius: 1.5, y: 1)
+                                RoundedRectangle(cornerRadius: Theme.Radius.segment).fill(P.canopy)
                             }
                         }
                         .contentShape(Rectangle())
@@ -59,7 +55,7 @@ struct ModeSegments: View {
             }
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 9).fill(P.surfaceSunken))
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(P.surfaceSunken))
         .animation(Theme.Motion.snappy, value: mode)
     }
 }
@@ -127,12 +123,11 @@ struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(P.onCanopy)
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.button)
-                .fill(LinearGradient(colors: [P.canopyHi, configuration.isPressed ? P.canopyDeep : P.canopy], startPoint: .top, endPoint: .bottom)))
-            .shadow(color: P.canopy.opacity(0.35), radius: 4, y: 2)
+                .fill(configuration.isPressed ? P.canopyDeep : P.canopy))
     }
 }
 
@@ -144,7 +139,7 @@ struct SecondaryButton: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(height: 28)
             .background(RoundedRectangle(cornerRadius: Theme.Radius.button).fill(P.surface))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.button).stroke(P.hairlineStrong, lineWidth: 0.5))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.button).stroke(P.ink.opacity(0.55), lineWidth: 1))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -156,7 +151,7 @@ struct LinkButton: ButtonStyle {
     }
 }
 
-/// Switch tinted Canopy in every window state (the system switch greys out
+/// Switch in the accent colour in every window state (the system switch greys out
 /// in inactive windows, which reads as "off").
 struct CanopySwitch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -166,7 +161,7 @@ struct CanopySwitch: ToggleStyle {
             Button { configuration.isOn.toggle() } label: {
                 ZStack(alignment: configuration.isOn ? .trailing : .leading) {
                     Capsule().fill(configuration.isOn ? P.canopy : P.ink.opacity(0.12)).frame(width: 32, height: 19)
-                    Circle().fill(.white).shadow(color: .black.opacity(0.2), radius: 1, y: 0.5).frame(width: 17, height: 17).padding(1)
+                    Circle().fill(configuration.isOn ? P.onCanopy : .white).frame(width: 15, height: 15).padding(2)
                 }
                 .animation(Theme.Motion.snappy, value: configuration.isOn)
             }

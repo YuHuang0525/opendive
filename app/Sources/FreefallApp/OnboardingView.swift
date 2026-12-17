@@ -154,29 +154,39 @@ struct OnboardingView: View {
 
     // MARK: - Layout
 
-    /// The sky band with art; the agent and voice pages carry the most and have none.
+    /// The picture on the stage; the agent and voice pages carry the most and have none.
     var heroHeight: CGFloat {
         switch flow.step {
         case .agent, .voice: return 0
         case .share: return 160
-        case .permissions: return 132
+        case .permissions: return 146
         case .practice: return Self.practiceHeight
         }
     }
 
     var stepPage: some View {
         VStack(spacing: 0) {
-            topBar.padding(.horizontal, 28).padding(.top, 22).padding(.bottom, 12)
-            if heroHeight > 0 {
-                hero.frame(height: heroHeight).frame(maxWidth: .infinity).clipped().accessibilityHidden(true)
+            // The stage: the picture, with the page's title as its subtitle.
+            VStack(alignment: .leading, spacing: 0) {
+                topBar.padding(.horizontal, 28).padding(.top, 22)
+                if heroHeight > 0 {
+                    hero.frame(height: heroHeight).frame(maxWidth: .infinity).clipped().accessibilityHidden(true)
+                }
+                Caption(copy.title, role: .app, font: Theme.Typography.captionFont(titleSize), maxWidth: Self.size.width - 80,
+                        inset: CGSize(width: 12, height: 5))
+                    .obLabel(copy.title)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.leading, 40).padding(.top, heroHeight > 0 ? 2 : 22).padding(.bottom, 18)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(OB.stage)
             scrolling {
                 VStack(alignment: .leading, spacing: 0) {
                     header
                     stepBody.padding(.top, 14)
                 }
                 .padding(.horizontal, 40)
-                .padding(.top, 14)
+                .padding(.top, 18)
                 .padding(.bottom, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -195,19 +205,16 @@ struct OnboardingView: View {
         }
     }
 
-    /// "Sayfall" and the three steps, as pills. The step in progress is
-    /// filled; finished ones carry a check (never colour alone).
+    /// "Sayfall" and the three steps. The step in progress is a caption
+    /// block; finished ones carry a check (never colour alone).
     var topBar: some View {
         HStack(spacing: 12) {
-            Text("Sayfall").font(.system(.title3, weight: .bold)).foregroundStyle(OB.ink)
+            Text("Sayfall").font(Font(Theme.Typography.captionFont(15))).foregroundStyle(OB.heroInk)
                 .accessibilityHidden(true)
             Spacer()
             HStack(spacing: 2) {
                 ForEach(OnboardingTab.allCases, id: \.self) { tab in tabPill(tab) }
             }
-            .padding(3)
-            .background(Capsule().fill(OB.card))
-            .overlay(Capsule().stroke(OB.line, lineWidth: 1))
             .accessibilityElement(children: .ignore)
             .obLabel(progressLabel)
         }
@@ -224,9 +231,9 @@ struct OnboardingView: View {
             }
             Text(tab.name).font(.system(.callout, weight: current ? .semibold : .medium))
         }
-        .foregroundStyle(current ? OB.actionText : OB.ink2)
-        .padding(.horizontal, 12).frame(minHeight: 28)
-        .background(Capsule().fill(current ? OB.action : Color.clear))
+        .foregroundStyle(current ? .white : OB.heroInk)
+        .padding(.horizontal, 10).frame(minHeight: 26)
+        .background(Rectangle().fill(current ? Theme.Palette.caption : Color.clear))
     }
 
     var progressLabel: String {
@@ -237,12 +244,6 @@ struct OnboardingView: View {
 
     var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(copy.title)
-                .font(.system(size: titleSize, weight: .bold)).tracking(-0.5)
-                .foregroundStyle(OB.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .obLabel(copy.title)
-                .accessibilityAddTraits(.isHeader)
             Text(copy.subtitle)
                 .font(.system(size: subtitleSize))
                 .foregroundStyle(OB.ink2)
@@ -329,11 +330,7 @@ struct OnboardingView: View {
                 .obLabel(state.disclosureText)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
-                .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2).fill(OB.action).frame(width: 4).padding(.vertical, 14)
-                        .accessibilityHidden(true)
-                }
+                .background(RoundedRectangle(cornerRadius: 5).fill(OB.card))
             if let new = state.disclosureNewLine {
                 Label(new, systemImage: "exclamationmark.circle.fill")
                     .font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
@@ -420,8 +417,7 @@ struct OnboardingView: View {
             OBStatusTag(on: true, onText: "Allowed")
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 12).fill(OB.card))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(OB.ok, lineWidth: 1.5))
+        .background(RoundedRectangle(cornerRadius: 5).fill(OB.card))
         .accessibilityElement(children: .ignore)
         .obLabel("\(p.name): allowed")
     }
@@ -433,7 +429,7 @@ struct OnboardingView: View {
         return HStack(spacing: 14) {
             Image(systemName: p.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(OB.ink)
                 .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 10).fill(OB.surface))
+                .background(RoundedRectangle(cornerRadius: 5).fill(OB.surface))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(p.name).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
@@ -458,8 +454,7 @@ struct OnboardingView: View {
                        hint: button == "Allow" ? "macOS asks you once" : "Opens Privacy & Security > \(p.name). Turn on Sayfall there.")
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(current ? OB.cardOn : OB.card))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(current ? OB.action : OB.line, lineWidth: current ? 2 : 1))
+        .background(RoundedRectangle(cornerRadius: 5).fill(current ? OB.cardOn : OB.card))
     }
 
     var micNote: String? {
@@ -521,7 +516,7 @@ struct OnboardingView: View {
                          isOn: $state.companion.memoryEnabled, hint: "Memory of your recent tasks and stated preferences")
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 14).fill(OB.card))
+            .background(RoundedRectangle(cornerRadius: 5).fill(OB.card))
             openLine
         }
     }
@@ -585,11 +580,11 @@ struct OnboardingView: View {
 
     @ViewBuilder var hero: some View {
         ZStack {
-            OB.sky(scheme)
             switch flow.step {
             case .agent, .voice: EmptyView()
             case .share: ShareArt(recipients: state.shownRecipients, privateApp: state.captureMode == .app ? (state.sharedApp ?? "One app") : nil)
-            case .permissions: PermissionsArt(granted: grants)
+            case .permissions:
+                PermissionsArt(granted: grants).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 40).padding(.top, 14)
             case .practice: PracticeStage(phase: guide)
             }
         }

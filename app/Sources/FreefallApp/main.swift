@@ -5,7 +5,7 @@ import FreefallClient
 import FreefallCore
 import SwiftUI
 
-// Sayfall: menu-bar app. The Drop lives on screen; this shell is the quiet
+// Sayfall: menu-bar app. The pointer lives on screen; this shell is the quiet
 // utility around it (popover, onboarding, settings, history).
 //
 //   Sayfall.app                      normal launch
@@ -454,26 +454,27 @@ enum AppWindows {
 /// Menu-bar icon: template outline, with an orange dot during tasks or microphone capture.
 enum StatusIcon {
     static func image(running: Bool) -> NSImage {
-        let size = NSSize(width: 18, height: 18)
+        let size = NSSize(width: 20, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
-            let k: CGFloat = 14 / 28
-            let p = NSBezierPath()
-            func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: 2 + x * k, y: 2 + y * k) }
-            p.move(to: pt(3, 3))
-            p.line(to: pt(18.43, 7.34))
-            p.appendArc(withCenter: pt(16, 16), radius: 9 * k, startAngle: atan2(7.34 - 16, 18.43 - 16) * 180 / .pi,
-                        endAngle: atan2(18.43 - 16, 7.34 - 16) * 180 / .pi, clockwise: false)
-            p.close()
-            p.lineWidth = 1.4
-            NSColor.black.setStroke()
-            p.stroke()
-            if running {
-                NSColor(srgbRed: 1, green: 0.384, blue: 0.2, alpha: 1).setFill()
-                NSBezierPath(ovalIn: NSRect(x: 13, y: 13, width: 4, height: 4)).fill()
+            let k: CGFloat = 18 / 28
+            let shape = PointerShape().path(in: CGRect(x: 0.5, y: 0, width: 28 * k, height: 28 * k))
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.setFillColor(.black)
+            ctx.setStrokeColor(.black)
+            ctx.addPath(shape.cgPath)
+            ctx.setLineJoin(.round)
+            ctx.setLineWidth(1.3)
+            if running { ctx.drawPath(using: .fillStroke) } else { ctx.strokePath() }
+            ctx.setBlendMode(running ? .destinationOut : .normal)
+            for (i, h) in [3.4, 6.4, 3.4].enumerated() {
+                let x = 0.5 + 17.1 * k + CGFloat(i - 1) * 2.9, w: CGFloat = 1.5
+                ctx.addPath(CGPath(roundedRect: CGRect(x: x - w / 2, y: 16 * k - h / 2, width: w, height: h), cornerWidth: w / 2,
+                                   cornerHeight: w / 2, transform: nil))
             }
+            ctx.fillPath()
             return true
         }
-        img.isTemplate = !running
+        img.isTemplate = true
         return img
     }
 }

@@ -19,8 +19,8 @@ import Testing
 
 @Test func heroTextAndControlsStandOut() {
     // The welcome's words sit on the sky; every stop of it passes AA.
-    for stop in OB.skyLight { #expect(OB.contrast(OB.heroInkHex.light, stop) >= 4.5) }
-    for stop in OB.skyDark { #expect(OB.contrast(OB.heroInkHex.dark, stop) >= 4.5) }
+    #expect(OB.contrast(OB.heroInkHex.light, OB.stageHex.light) >= 4.5)
+    #expect(OB.contrast(OB.heroInkHex.dark, OB.stageHex.dark) >= 4.5)
     // Buttons and selected borders against the page: 3:1 for non-text (WCAG 1.4.11).
     #expect(OB.contrast(OB.actionHex.light, OB.surfaceHex.light) >= 3)
     #expect(OB.contrast(OB.actionHex.dark, OB.surfaceHex.dark) >= 3)
