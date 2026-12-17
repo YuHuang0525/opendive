@@ -199,8 +199,8 @@ struct PracticeStage: View {
             .offset(x: Self.card.minX, y: Self.card.minY)
 
             if phase == .asked {
-                Caption("Search the directory for Jev", role: .you, maxWidth: 220)
-                    .offset(x: 470, y: 64)
+                Caption("Search the directory for Jev", role: .you, maxWidth: 168)
+                    .offset(x: Self.card.maxX + 12, y: 30)
             }
             // The pointer's tip sits on the target.
             BuddyView(state: buddy).scaleEffect(1.4)

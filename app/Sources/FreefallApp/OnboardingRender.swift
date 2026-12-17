@@ -141,6 +141,14 @@ enum OnboardingRender {
                 print(file.path)
             }
         }
+        // The practice run, one picture per step, for the README's animation.
+        for phase in GuidePhase.allCases {
+            let r = ImageRenderer(content: PracticeStage(phase: phase).background(OB.stage).environment(\.colorScheme, .light))
+            r.scale = 2
+            app.appearance = NSAppearance(named: .aqua)
+            guard let image = r.cgImage, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
+                  (try? png.write(to: out.appendingPathComponent("stage-\(phase.rawValue).png"))) != nil else { ok = false; continue }
+        }
         return ok
     }
 

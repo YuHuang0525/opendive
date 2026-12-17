@@ -62,18 +62,18 @@ public struct BuddySheetView: View {
     public init() {}
     let states: [(BuddyState, String, String)] = [
         (.idle, "Idle", "Follows your cursor"),
-        (.listening, "Listening", "Bars follow your voice"),
-        (.thinking, "Thinking", "Bars move in a slow wave"),
-        (.working, "Working", "Flies, leaves a trail"),
-        (.paused, "Paused", "Orange, with a pause sign"),
-        (.error, "Can't find Search", "One shake, plain words"),
-        (.done, "Done", "Landed, verified"),
+        (.listening, "Listening", "Bars move with your voice"),
+        (.thinking, "Thinking", "Working out the steps"),
+        (.working, "Working", "Clicking or typing"),
+        (.waiting, "Waiting for you", "Asks before risky steps"),
+        (.error, "Can't find it", "Says what went wrong"),
+        (.done, "Done", "Finished and checked"),
     ]
 
     public var body: some View {
         TimelineView(.animation) { ctx in
             let t = ctx.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(174), spacing: 12), count: 4), alignment: .leading, spacing: 12) {
                 ForEach(states, id: \.0) { s in
                     VStack(spacing: 0) {
                         ZStack {
@@ -97,7 +97,7 @@ public struct BuddySheetView: View {
                         .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .topLeading)
                         .padding(10)
                     }
-                    .frame(width: 150)
+                    .frame(width: 174)
                     .background(Theme.Palette.surface)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
                     .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).stroke(Theme.Palette.hairline, lineWidth: 0.5))

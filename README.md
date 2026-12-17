@@ -4,6 +4,12 @@
 
 It runs on your **ChatGPT plan**, with no API key, or on any other model you choose.
 
+<p align="center">
+  <img src="docs/images/demo.gif" width="720" alt="The words &quot;Search the directory for Jev&quot; appear as a yellow caption. A pointer shaped like a speech bubble clicks the search field, types Jev, presses Search, and turns green when the result is there.">
+</p>
+
+Your words are yellow and Sayfall's are white, like subtitles that show who is speaking.
+
 > Sayfall is a fork of [Freefall](https://github.com/walidboulanouar/freefall) by Walid Boulanouar and contributors, under the [MIT license](LICENSE). The Mac app, screen control and safety checks are theirs. Sayfall adds [voice over WebRTC](#how-the-voice-works) and a faster planner, and is Mac only. It is an independent project, not affiliated with Freefall or OpenAI.
 
 ## Try it
@@ -30,6 +36,39 @@ Holding Control+Space to talk also works, but your ChatGPT plan does not cover t
 | Background | Works inside another app while your pointer stays where it is. |
 | Drive | Uses your real mouse and keyboard. Moving the mouse stops it. |
 | Guide | Explains and points at things. Never acts. |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/setup-dark.png">
+    <img src="docs/images/setup-light.png" width="470" alt="A setup page titled Let Sayfall see, hear and act, with three permissions to allow: Accessibility, Screen Recording and Microphone.">
+  </picture>
+  &nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
+    <img src="docs/images/panel-light.png" width="250" alt="The menu-bar panel. The request Search for Jev is in large yellow letters at the top, with the mode, the steps so far and a Stop button below.">
+  </picture>
+</p>
+
+### What the pointer is telling you
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/pointer-dark.png">
+    <img src="docs/images/pointer-light.png" width="720" alt="Seven pointers. Black: idle, listening or thinking. Yellow: clicking or typing. Orange: waiting for you before a risky step. Red: something went wrong. Green: done.">
+  </picture>
+</p>
+
+### When it shows instead of does
+
+In Guide mode Sayfall draws on your screen and leaves the clicking to you.
+
+<p align="center">
+  <img src="docs/images/guide.png" width="640" alt="An app window with Sayfall's drawings over it: a numbered step, a yellow box around the Search button, a circle around one result and an arrow to the Send button, each with a short label.">
+</p>
+
+These are sample screens with made-up data.
+
+### Setting up and rebuilding
 
 `make doctor` says what is missing and how to fix it. Rebuilding the app makes macOS forget its permissions; `make app-stable` keeps them.
 
