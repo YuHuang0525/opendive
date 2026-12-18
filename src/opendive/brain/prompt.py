@@ -336,21 +336,25 @@ APPS_HINT = (
     "When the user names one of these apps or a kind of app (the game, the browser, the terminal), or says to go "
     'back or switch to it, they mean that app: write open "<exact name>" and end the turn. A project, chat, tab, '
     "file or folder with a similar name inside the app in front is not that app; use it only when the user says "
-    "project, chat, tab or file, or when no open app fits. An app on another screen comes forward there, where "
-    "you cannot see or click it: tell the user instead of guessing."
+    "project, chat, tab or file, or when no open app fits. An app on another screen is not in this screenshot: "
+    "open it and end the turn, and the next screenshot will be of the screen it is on."
 )
 KEEPING_ON = "I'll keep going until you say stop."
 KEEPING_ON_ZH = "我会一直做下去,直到你说停。"
 # With a voice path that only transcribes, nobody else answers the user.
 VOICE_REPLY_HINT = (
     'When it is a question for you, include a short direct reply with say "..." so the user gets it in the app. '
-    "A written card can supply more detail. If a request is unclear, ask for clarification before acting."
+    "A written card can supply more detail. Prefer doing to asking: when the words can reasonably mean only one "
+    "thing on this screen, do it without asking the user to confirm. Ask only when you truly cannot tell what "
+    "is meant, or when a wrong guess would send, delete, close or lose something."
 )
 SPOKEN_HINT = (
     "This is speech from an open voice session, written down by a speech recognizer. It mishears words, the names "
     "of apps, sites and people above all, and it can deliver one sentence in pieces. Work out what was meant from "
     "the conversation so far and from the screen: a word that makes no sense is probably a name you can see that "
-    "sounds like it, and words that only finish or correct an earlier line belong with that line. "
+    "sounds like it, and words that only finish or correct an earlier line belong with that line: act on the "
+    "whole sentence then, without asking the user to repeat it. Words that stop in the middle of a sentence "
+    f'are not finished: the rest is coming, so write only done "{NOT_A_REQUEST}" and say nothing. '
     "It also may not be meant for you. If it is conversation, a story, or "
     "something said to another person, and not something to do, find or answer on this computer, write only "
     f'done "{NOT_A_REQUEST}" and nothing else.'

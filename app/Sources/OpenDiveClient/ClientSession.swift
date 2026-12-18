@@ -181,6 +181,8 @@ public final class ClientSession {
     var seenCmds = SeenCommands()  // each cmd_id runs once per session
     var readingFocus = false
     var stateTimer: Timer?
+    /// The display captured in Screen mode (configCapture, followFrontApp).
+    var followedDisplay: CGDirectDisplayID?
     /// The brain answered session.created and, for the brain the app
     /// started, proved it holds the owner token. Until then nothing leaves
     /// this client but session.create, and nothing the brain sends runs.
@@ -485,9 +487,31 @@ public final class ClientSession {
         var o = config.capture
         if o.targetApp == nil { o.targetApp = config.targetApp }
         o.mode = config.captureMode
-        // Screen mode: the display the user is working on (the pointer's).
-        if o.mode == .screen, let d = Displays.containing(Displays.pointer) { o.displayID = d.id }
+        // Screen mode: the display being followed (followFrontApp), and to
+        // begin with the one the user is working on (the pointer's).
+        if o.mode == .screen, let d = followedDisplay ?? Displays.containing(Displays.pointer)?.id {
+            o.displayID = d
+            followedDisplay = d
+        }
         return o
+    }
+
+    /// Screen mode shows one display. With two, "go to WeChat" brought an app
+    /// forward on the screen that was not being captured: nine requests in
+    /// one session ended with "it is on another screen, I cannot see it".
+    /// The capture now moves to the display the app in front is on, whether
+    /// the user or a command brought it forward. Never in Private mode,
+    /// where the capture is bound to one app's windows.
+    func followFrontApp(_ front: NSRunningApplication?) {
+        guard config.captureMode == .screen, !config.isPrivate, capturer != nil, !stopped,
+              let pid = front?.processIdentifier, pid != ProcessInfo.processInfo.processIdentifier,
+              let display = Apps.frontWindowDisplay(pid: pid),
+              let showing = followedDisplay, display != showing
+        else { return }
+        followedDisplay = display
+        events.log("the screen shared is now display \(display): \(front?.localizedName ?? "the app in front") is there")
+        capturer?.stop()
+        startCapture()
     }
 
     // MARK: - Outgoing
@@ -758,6 +782,7 @@ public final class ClientSession {
         let front = Apps.frontmost
         let p = Displays.pointer
         guard !busy || force else { return }
+        followFrontApp(front)
         let targetPID = config.targetApp.flatMap { t in capturer?.bound?.pid ?? ScreenCapturer.targetProcess(t)?.processIdentifier }
         let frontName = Self.reportedFrontmost(name: front?.localizedName, pid: front?.processIdentifier,
                                                hasTarget: config.isPrivate, targetPID: targetPID)

@@ -230,6 +230,24 @@ public enum Apps {
         return list(windows: windows, names: names, display: display, limit: limit)
     }
 
+    /// The display the app's frontmost window is on, by the window's centre.
+    /// Nil when it has no window on screen.
+    public static func frontWindowDisplay(pid: pid_t) -> CGDirectDisplayID? {
+        guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        for w in info {
+            guard let layer = w[kCGWindowLayer as String] as? Int, layer == 0,
+                let owner = w[kCGWindowOwnerPID as String] as? pid_t, owner == pid,
+                let b = w[kCGWindowBounds as String] as? [String: CGFloat]
+            else { continue }
+            let r = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
+            guard r.width >= 80, r.height >= 60 else { continue }
+            return Displays.containing(CGPoint(x: r.midX, y: r.midY))?.id
+        }
+        return nil
+    }
+
     /// `windows` front to back; `names`: the apps that count (regular apps,
     /// not this one). Panels and other slivers are not windows to switch to.
     static func list(windows: [(pid: pid_t, bounds: CGRect)], names: [pid_t: String], display: CGRect?, limit: Int = 16) -> [ClientState.OpenApp] {
