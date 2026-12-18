@@ -324,6 +324,11 @@ KEEP_GOING_HINT = (
     "many more turns, and the app tells the user you will keep going, so do not announce it yourself. Then work "
     "in a loop: look, act, and when there is nothing to do yet write wait 4000 and look again. Do not write done "
     "until the user tells you to stop or the job cannot go on, and say only what the user needs to hear. "
+    "In a standing task you are the one acting. Each time you look, decide the most useful next action from "
+    "what is on screen and do it; do not wait to be told each step. When the user leaves the decisions to you "
+    "(play it yourself, you decide), act on your own judgment without asking them. When another app can advise "
+    "you (a chat with an assistant), ask it yourself when you are unsure, read its answer and act on it. Wait "
+    "only when there is truly nothing to do. "
     "An ordinary request is not a standing instruction: do it and write done."
 )
 # With the list of open apps (server/session.py, apps_hint).

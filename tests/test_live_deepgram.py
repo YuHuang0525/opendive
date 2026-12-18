@@ -433,6 +433,11 @@ def test_only_a_correction_stops_the_task_at_once():
         assert corrects(text), text
     for text in ("Yep.", "The left one.", "And press seven.", "Now click reply in thread.", "Open the notes app."):
         assert not corrects(text), text
+    # Chinese by the whole word: "otherwise" and "but" begin with the character for "no".
+    for text in ("不是,现在去问他", "不对,是左边那个", "别点那个", "等一下", "算了"):
+        assert corrects(text), text
+    for text in ("不然你给他发文字", "不过先等他回复", "不知道他回了没有", "等他回复了你再操作"):
+        assert not corrects(text), text
 
 
 # ------------------------------------------------------------------ Nova-3
@@ -517,3 +522,71 @@ def test_a_reply_in_chinese_heard_back_is_still_an_echo():
     from opendive.live.agent import _units
 
     assert _units("打开 Chrome 设置") == ["打", "开", "chrome", "设", "置"]
+
+
+def test_a_correction_redirects_a_standing_task_without_restarting_it(monkeypatch, tmp_path):
+    """Seen live: a task that was to keep going was replaced each time the user
+    spoke, three times in a minute, and started over from nothing each time."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    class Planner:
+        name = "anthropic:claude-sonnet-5-5"
+        supports_images = True
+        supports_audio_in = False
+        coordinate_space = "pixels"
+        thinking = False
+
+        def __init__(self):
+            self.requests = []
+            self.gate = asyncio.Event()
+
+        async def stream(self, messages, *, images=(), tools=(), max_tokens=800):
+            self.requests.append(messages[-1].content)
+            n = len(self.requests)
+            if n == 2:
+                await self.gate.wait()
+            yield ['note "keep going: play with Claude"\n', 'note "looking"\n', 'done "asked him"\n'][min(n, 3) - 1]
+
+    async def run():
+        ws, planner = Socket(), Planner()
+        mock_connection(monkeypatch, ws)
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "mock-planner")
+        monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
+        cfg = Config(
+            provider=planner.name,
+            live_provider="deepgram:",
+            decider="local",
+            grounder="",
+            data_dir=str(tmp_path),
+            head_start=False,
+        )
+        s = Session(cfg)
+
+        async def collect(kind, **data):
+            pass
+
+        s.emit = collect
+        img = BytesIO()
+        Image.new("RGB", (64, 40), "white").save(img, "JPEG")
+        s.ring.push(Frame(img.getvalue(), 64, 40, s.clock.now()))
+        try:
+            await s.live_start()
+            ws.turn("EndOfTurn", "跟 Claude 一起合作", 0)
+            await until(lambda: len(planner.requests) == 2)
+            first = s.job
+            # Declared: it thinks before each step again, for the decisions it now makes alone.
+            assert s.planning.standing and planner.thinking is True
+            ws.turn("EndOfTurn", "不是,现在去问他怎么操作", 1)
+            await until(lambda: any("told_planner" in x for x in s.live.trace))
+            assert s.job is first and not first.done() and len(s.tasks.list()) == 1
+            assert s.planning.interrupted.is_set()  # the reply under way is dropped, not carried out
+            planner.gate.set()
+            await until(lambda: len(planner.requests) == 3 and s.job.done())
+            assert "The user spoke while you were working: '不是,现在去问他怎么操作'" in planner.requests[2]
+            assert [t.title for t in s.tasks.list()] == ["跟 Claude 一起合作"]
+        finally:
+            await s.close()
+
+    asyncio.run(run())

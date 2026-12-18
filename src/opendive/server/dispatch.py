@@ -444,6 +444,11 @@ class SessionBrain(Brain):
         self.cfg.max_turns = max(self.cfg.max_turns, s.cfg.keep_going_turns)
         self.cfg.max_seconds = max(self.cfg.max_seconds, s.cfg.keep_going_seconds)
         s.extend_task(s.cfg.keep_going_seconds)
+        # Deciding for itself is worth the third of a second that thinking
+        # costs per step: quick answers were tuned for one-step requests.
+        for provider in (self.provider, getattr(self.provider, "_provider", None)):  # the head start wraps it
+            if hasattr(provider, "thinking"):
+                provider.thinking = True
         chinese = any("\u4e00" <= c <= "\u9fff" for c in self.task)
         await s.say(KEEPING_ON_ZH if chinese else KEEPING_ON)
 

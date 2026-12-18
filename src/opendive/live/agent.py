@@ -135,7 +135,12 @@ RAW_TOLERANCE_PX = 16
 # First words that take back or redirect what is being done. They stop the
 # running task at once; anything else waits for its next step.
 _CORRECTS = frozenset("no nope nah not wait stop don dont cancel never wrong actually instead hold undo".split())
-_CORRECTS_CJK = ("不", "别", "別", "等", "停", "取消", "错", "錯", "算了")
+# Whole words, not their first character: "不然" (otherwise) and "不过" (but)
+# begin like "不是" (no) and are not corrections.
+_CORRECTS_CJK = (
+    "不是", "不对", "不對", "不要", "不行", "不用", "别", "別", "等一下", "等等", "等下", "等会", "等會",
+    "停", "取消", "错了", "錯了", "算了",
+)  # fmt: skip
 _LEAD_IN = frozenset("uh um er oh ah hey ok okay yeah yes well so and but opendive".split())
 
 
@@ -798,7 +803,7 @@ class LiveAgent:
         await self.s.say(text[:300])
         return {"ok": True}
 
-    def _tell_planner(self, text: str) -> bool:
+    def _tell_planner(self, text: str, now: bool = False) -> bool:
         """Give words heard mid-task to the planner that is working, as
         feedback for its next step, and leave the task running. False when
         no planner is working (an instant command, a Live tool). If the task
@@ -812,6 +817,8 @@ class LiveAgent:
         line = WHILE_WORKING.format(text=text[:300])
         task_id = s.current
         b.feedback.append(line)
+        if now:
+            b.interrupt("spoke")  # drop the rest of the reply being carried out and plan again
         turn = Turn(None, text, s.clock.now())
         turn.result = HEARD_WHILE_WORKING
         s.conversation.append(turn)
@@ -844,7 +851,10 @@ class LiveAgent:
                 await s.stop()
                 return {"ok": True}
             if s.turn_busy():
-                if not corrects(text) and self._tell_planner(text):
+                # A standing task takes a correction as a change of course too:
+                # restarting it lost its place every time the user spoke.
+                standing = getattr(s.planning, "standing", False)
+                if (standing or not corrects(text)) and self._tell_planner(text, now=standing and corrects(text)):
                     return {"ok": True}
                 # A correction, or nothing is planning that could take it in:
                 # the new words replace what is running.
