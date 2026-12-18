@@ -23,15 +23,9 @@ make fmt      # format the Python code
 | Path | What is there |
 |---|---|
 | `app/` | The Mac app (Swift) |
-| `src/freefall/` | The Python "brain": planner loop, models, voice, safety |
-| `src/freefall/live/chatgpt.py` | Voice over WebRTC |
-| `src/freefall/brain/head_start.py` | Planning before a request is confirmed |
-| `src/freefall/providers/chatgpt.py` | The planner on a ChatGPT plan |
-| `src/freefall/safety/` | The safety gate and the kill switch |
+| `src/opendive/` | The Python "brain": planner loop, models, voice, safety |
+| `src/opendive/live/chatgpt.py` | Voice over WebRTC |
+| `src/opendive/brain/head_start.py` | Planning before a request is confirmed |
+| `src/opendive/providers/chatgpt.py` | The planner on a ChatGPT plan |
+| `src/opendive/safety/` | The safety gate and the kill switch |
 | `protocol/` | How the app and the brain talk |
-
-## Taking in Freefall's fixes
-
-Sayfall is a fork, and `upstream` is the original repo. `scripts/rebrand.py` applies Sayfall's name, so rename Freefall's new version first and then merge it. The exact commands are at the top of that script. Files that only exist upstream (the Windows and Linux apps, the website) show up as conflicts: keep them deleted.
-
-Never point `FEED_REPO` in `src/freefall/update.py` at Freefall's repo. Its releases would replace Sayfall with the original app.

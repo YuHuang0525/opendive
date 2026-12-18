@@ -14,13 +14,13 @@
 # account can read (mode 600, in Application Support below), so a program
 # running as you can read it too. It is not a Developer ID: builds signed with
 # it run only here. Remove it with:
-#   security delete-keychain ~/Library/Keychains/sayfall-signing.keychain-db
-#   rm "$HOME/Library/Application Support/Sayfall/signing-keychain.pass"
+#   security delete-keychain ~/Library/Keychains/opendive-signing.keychain-db
+#   rm "$HOME/Library/Application Support/OpenDive/signing-keychain.pass"
 set -eu
 
-NAME="Sayfall Local Signing"
-KC="$HOME/Library/Keychains/sayfall-signing.keychain-db"
-SUPPORT="$HOME/Library/Application Support/Sayfall"
+NAME="OpenDive Local Signing"
+KC="$HOME/Library/Keychains/opendive-signing.keychain-db"
+SUPPORT="$HOME/Library/Application Support/OpenDive"
 PASSFILE="$SUPPORT/signing-keychain.pass"
 
 identity() { security find-certificate -c "$NAME" -Z "$KC" 2>/dev/null | awk '/SHA-1/{print $3; exit}'; }

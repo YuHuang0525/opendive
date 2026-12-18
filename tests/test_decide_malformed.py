@@ -11,8 +11,8 @@ import asyncio
 
 import pytest
 
-from freefall.decide.base import Question
-from freefall.decide.structured import StructuredDecider, answers
+from opendive.decide.base import Question
+from opendive.decide.structured import StructuredDecider, answers
 
 Q = Question("done", "predicate", "Is it done?")
 

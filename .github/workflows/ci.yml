@@ -1,4 +1,4 @@
-# The same checks as `make ci`, on a Mac: Sayfall is a Mac app.
+# The same checks as `make ci`, on a Mac: OpenDive is a Mac app.
 name: ci
 
 on:

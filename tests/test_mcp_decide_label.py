@@ -7,9 +7,9 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from freefall.config import Config
-from freefall.server.session import Session
-from freefall.types import Frame
+from opendive.config import Config
+from opendive.server.session import Session
+from opendive.types import Frame
 
 QUESTION = {"name": "q", "kind": "predicate", "instructions": "Is a dialog open?"}
 

@@ -9,8 +9,8 @@ failed or denied" and the user never learned an answer was wanted.
 import asyncio
 import json
 
-from freefall.providers.fake import FakeProvider
-from freefall.server.dispatch import NEEDS_OK, NO_OK
+from opendive.providers.fake import FakeProvider
+from opendive.server.dispatch import NEEDS_OK, NO_OK
 
 from brain_host import as_brain_host
 from test_elements import client
@@ -33,7 +33,7 @@ class Voice:
 
 async def unanswered(monkeypatch, voice):
     planner = FakeProvider(script=['click 30 30\ndone "clicked"\n'])
-    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+    monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
     as_brain_host(monkeypatch, "macos")
     seen = []
     async with client(decider="local") as (ws, s):

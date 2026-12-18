@@ -4,9 +4,9 @@ frame and asks a model about a stale plan only when the table changed."""
 
 import asyncio
 
-from freefall.decide.fake import FakeDecider
-from freefall.elements import ElementStore
-from freefall.types import Frame
+from opendive.decide.fake import FakeDecider
+from opendive.elements import ElementStore
+from opendive.types import Frame
 from test_brain import DISPLAY, make
 
 W, H = 1280, 831

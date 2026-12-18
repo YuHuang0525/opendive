@@ -1,11 +1,11 @@
 """A stand-in for the Codex CLI, for tests only. No model, no network.
 
-Speaks the parts of the CLI Sayfall uses: `features list`, `login status`,
+Speaks the parts of the CLI OpenDive uses: `features list`, `login status`,
 `mcp list --json`, and `app-server` (JSON-RPC over stdio, one JSON object per
-line). It refuses to run unless Sayfall's lockdown is on the wire: shell
+line). It refuses to run unless OpenDive's lockdown is on the wire: shell
 disabled on the command line, MCP servers disabled, and every thread
-read-only, never-approve, ephemeral, with Sayfall's one dynamic tool or, when
-Sayfall streams its lines as text (codex_stream), no tool at all.
+read-only, never-approve, ephemeral, with OpenDive's one dynamic tool or, when
+OpenDive streams its lines as text (codex_stream), no tool at all.
 
 Environment:
   CODEX_STUB_LOG    JSONL file: argv and every message received
@@ -129,7 +129,7 @@ def locked_down(p):
         p.get("sandbox") == "read-only"
         and p.get("approvalPolicy") == "never"
         and p.get("ephemeral") is True
-        and [t.get("name") for t in tools] in ([], ["freefall_commands"])
+        and [t.get("name") for t in tools] in ([], ["opendive_commands"])
         and (p.get("config") or {}).get("web_search") == "disabled"
     )
 
@@ -257,7 +257,7 @@ def serve():
                             "item": {
                                 "type": "dynamicToolCall",
                                 "id": "d1",
-                                "tool": "freefall_commands",
+                                "tool": "opendive_commands",
                                 "arguments": {"lines": lines},
                                 "status": "inProgress",
                             },
@@ -271,12 +271,12 @@ def serve():
                         "params": {
                             **base,
                             "callId": "call_1",
-                            "tool": "freefall_commands",
+                            "tool": "opendive_commands",
                             "arguments": {"lines": lines},
                         },
                     }
                 )
-                while True:  # wait for Sayfall's answer to the tool call
+                while True:  # wait for OpenDive's answer to the tool call
                     reply = read()
                     if reply.get("id") == next_req and "method" not in reply:
                         break

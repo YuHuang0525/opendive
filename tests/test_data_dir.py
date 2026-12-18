@@ -1,9 +1,9 @@
-"""~/.sayfall holds the brain's control socket, so it must stay private (0700)."""
+"""~/.opendive holds the brain's control socket, so it must stay private (0700)."""
 
 import pytest
 
-from freefall.server import socket_path
-from freefall.tasks import TaskStore
+from opendive.server import socket_path
+from opendive.tasks import TaskStore
 
 
 def mode(path):
@@ -17,26 +17,26 @@ def home(tmp_path, monkeypatch):
 
 
 def test_task_store_creates_a_private_data_dir(home):
-    TaskStore(home / ".sayfall" / "tasks.sqlite").close()
-    assert mode(home / ".sayfall") == 0o700
+    TaskStore(home / ".opendive" / "tasks.sqlite").close()
+    assert mode(home / ".opendive") == 0o700
 
 
 def test_cli_then_brain_works_on_a_fresh_home(home):
-    TaskStore(home / ".sayfall" / "tasks.sqlite").close()
-    assert socket_path(8785) == home / ".sayfall" / "control-8785.sock"
+    TaskStore(home / ".opendive" / "tasks.sqlite").close()
+    assert socket_path(8785) == home / ".opendive" / "control-8785.sock"
 
 
 def test_brain_tightens_a_dir_others_could_only_read(home):
-    (home / ".sayfall").mkdir(mode=0o755)
-    (home / ".sayfall").chmod(0o755)
+    (home / ".opendive").mkdir(mode=0o755)
+    (home / ".opendive").chmod(0o755)
     socket_path(8785)
-    assert mode(home / ".sayfall") == 0o700
+    assert mode(home / ".opendive") == 0o700
 
 
 @pytest.mark.parametrize("unsafe", [0o775, 0o777, 0o757])
 def test_brain_still_refuses_a_dir_others_could_write(home, unsafe):
-    (home / ".sayfall").mkdir()
-    (home / ".sayfall").chmod(unsafe)
+    (home / ".opendive").mkdir()
+    (home / ".opendive").chmod(unsafe)
     with pytest.raises(PermissionError):
         socket_path(8785)
-    assert mode(home / ".sayfall") == unsafe
+    assert mode(home / ".opendive") == unsafe

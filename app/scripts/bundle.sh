@@ -1,18 +1,18 @@
 #!/bin/sh
-# Build Sayfall.app and FixtureApp.app into app/build/.
+# Build OpenDive.app and FixtureApp.app into app/build/.
 #
 #   scripts/bundle.sh                  release build, ad-hoc signature
-#   FREEFALL_CONFIG=debug scripts/bundle.sh debug build (faster, smaller disk use)
-#   FREEFALL_SIGN_ID="Developer ID Application: Name (TEAMID)" scripts/bundle.sh
+#   OPENDIVE_CONFIG=debug scripts/bundle.sh debug build (faster, smaller disk use)
+#   OPENDIVE_SIGN_ID="Developer ID Application: Name (TEAMID)" scripts/bundle.sh
 #                                      Developer ID signature with hardened runtime
 #                                      and a secure timestamp (ready to notarize)
-#   FREEFALL_LOCAL_SIGN=1 scripts/bundle.sh
+#   OPENDIVE_LOCAL_SIGN=1 scripts/bundle.sh
 #                                      stable self-signed identity from
 #                                      local-identity.sh, so macOS keeps the app's
 #                                      privacy permissions across rebuilds (this Mac only).
 #                                      Once that identity exists it is used by default:
 #                                      an ad-hoc build in between gets a permission of its
-#                                      own that no later build can use. FREEFALL_LOCAL_SIGN=0
+#                                      own that no later build can use. OPENDIVE_LOCAL_SIGN=0
 #                                      forces an ad-hoc signature.
 #
 # Notarization is a separate, manual step (xcrun notarytool); this script never
@@ -20,8 +20,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-CONFIG="${FREEFALL_CONFIG:-release}"
-SIGN_ID="${FREEFALL_SIGN_ID:-}"
+CONFIG="${OPENDIVE_CONFIG:-release}"
+SIGN_ID="${OPENDIVE_SIGN_ID:-}"
 OUT="build"
 # A secure timestamp needs a certificate Apple's timestamp server accepts; a local one has none.
 TIMESTAMP="--timestamp"
@@ -37,9 +37,9 @@ set_keychains() {
   done
   security list-keychains -d user -s "$@"
 }
-LOCAL_SIGN="${FREEFALL_LOCAL_SIGN:-}"
-if [ -z "$LOCAL_SIGN" ] && [ -f "$HOME/Library/Keychains/sayfall-signing.keychain-db" ] \
-  && [ -f "$HOME/Library/Application Support/Sayfall/signing-keychain.pass" ]; then
+LOCAL_SIGN="${OPENDIVE_LOCAL_SIGN:-}"
+if [ -z "$LOCAL_SIGN" ] && [ -f "$HOME/Library/Keychains/opendive-signing.keychain-db" ] \
+  && [ -f "$HOME/Library/Application Support/OpenDive/signing-keychain.pass" ]; then
   LOCAL_SIGN=1
 fi
 if [ -z "$SIGN_ID" ] && [ "$LOCAL_SIGN" = 1 ]; then
@@ -48,7 +48,7 @@ if [ -z "$SIGN_ID" ] && [ "$LOCAL_SIGN" = 1 ]; then
   trap 'printf "%s\n" "$OLD_KCS" | set_keychains' EXIT
   SIGN_ID="$(scripts/local-identity.sh)"
   TIMESTAMP="--timestamp=none"
-  SIGN_KC="$HOME/Library/Keychains/sayfall-signing.keychain-db"
+  SIGN_KC="$HOME/Library/Keychains/opendive-signing.keychain-db"
   # codesign only finds identities on the user's keychain search list, so add
   # the signing keychain while this script runs; the trap puts the list back.
   printf '%s\n%s\n' "$OLD_KCS" "$SIGN_KC" | set_keychains
@@ -58,10 +58,10 @@ sign() {
   if [ -n "$SIGN_KC" ]; then codesign --keychain "$SIGN_KC" "$@"; else codesign "$@"; fi
 }
 
-echo "==> swift build -c $CONFIG (FreefallApp, FixtureApp, freefall-client)"
-swift build -c "$CONFIG" --product FreefallApp
+echo "==> swift build -c $CONFIG (OpenDiveApp, FixtureApp, opendive-client)"
+swift build -c "$CONFIG" --product OpenDiveApp
 swift build -c "$CONFIG" --product FixtureApp
-swift build -c "$CONFIG" --product freefall-client
+swift build -c "$CONFIG" --product opendive-client
 BIN="$(swift build -c "$CONFIG" --show-bin-path)"
 
 make_app() {
@@ -85,19 +85,19 @@ make_app() {
 }
 
 mkdir -p "$OUT"
-make_app "Sayfall" FreefallApp Resources/Sayfall-Info.plist Resources/Sayfall.entitlements Resources/AppIcon.icns
+make_app "OpenDive" OpenDiveApp Resources/OpenDive-Info.plist Resources/OpenDive.entitlements Resources/AppIcon.icns
 make_app "FixtureApp" FixtureApp Resources/FixtureApp-Info.plist Resources/FixtureApp.entitlements
 # Headless client next to the apps, same signature.
-cp "$BIN/freefall-client" "$OUT/freefall-client"
+cp "$BIN/opendive-client" "$OUT/opendive-client"
 if [ -n "$SIGN_ID" ]; then
-  sign --force --options runtime "$TIMESTAMP" --sign "$SIGN_ID" "$OUT/freefall-client"
+  sign --force --options runtime "$TIMESTAMP" --sign "$SIGN_ID" "$OUT/opendive-client"
 else
-  codesign --force --options runtime --sign - "$OUT/freefall-client"
+  codesign --force --options runtime --sign - "$OUT/opendive-client"
 fi
 
-plutil -lint "$OUT/Sayfall.app/Contents/Info.plist" "$OUT/FixtureApp.app/Contents/Info.plist" >/dev/null
-echo "==> done: $OUT/Sayfall.app $OUT/FixtureApp.app $OUT/freefall-client"
+plutil -lint "$OUT/OpenDive.app/Contents/Info.plist" "$OUT/FixtureApp.app/Contents/Info.plist" >/dev/null
+echo "==> done: $OUT/OpenDive.app $OUT/FixtureApp.app $OUT/opendive-client"
 if [ -z "$SIGN_ID" ]; then
-  echo "    ad-hoc signed; set FREEFALL_SIGN_ID to sign with a Developer ID (then notarize with xcrun notarytool)"
-  echo "    rebuilding drops macOS permissions; FREEFALL_LOCAL_SIGN=1 (make app-stable) keeps them"
+  echo "    ad-hoc signed; set OPENDIVE_SIGN_ID to sign with a Developer ID (then notarize with xcrun notarytool)"
+  echo "    rebuilding drops macOS permissions; OPENDIVE_LOCAL_SIGN=1 (make app-stable) keeps them"
 fi

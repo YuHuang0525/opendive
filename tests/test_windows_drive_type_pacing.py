@@ -7,12 +7,12 @@ import asyncio
 
 import pytest
 
-from freefall.commands import MAX_TYPE_CHARS, Command, parse_line
-from freefall.config import Config
-from freefall.providers.fake import FakeProvider
-from freefall.server.dispatch import type_too_long
-from freefall.server.session import Session
-from freefall.types import Frame
+from opendive.commands import MAX_TYPE_CHARS, Command, parse_line
+from opendive.config import Config
+from opendive.providers.fake import FakeProvider
+from opendive.server.dispatch import type_too_long
+from opendive.server.session import Session
+from opendive.types import Frame
 
 from brain_host import as_brain_host
 
@@ -46,7 +46,7 @@ def test_only_windows_drive_type_lines_are_capped():
 
 
 def test_the_brain_platform_default_counts(monkeypatch):
-    from freefall import platforms
+    from opendive import platforms
 
     monkeypatch.setattr(platforms, "local_platform", lambda: "windows")
     assert type_too_long(_type(1_001), "drive", None) is not None

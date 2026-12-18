@@ -13,13 +13,13 @@ import subprocess
 
 import pytest
 
-from freefall.act import focus
-from freefall.act.focus import MacFrontApp, bring_to_front, make_front_app
-from freefall.brain import loop
-from freefall.brain.loop import TARGET_NOT_IN_FRONT, sends_keys
-from freefall.commands import parse_line
-from freefall.decide.fake import FakeDecider
-from freefall.elements import parse_table
+from opendive.act import focus
+from opendive.act.focus import MacFrontApp, bring_to_front, make_front_app
+from opendive.brain import loop
+from opendive.brain.loop import TARGET_NOT_IN_FRONT, sends_keys
+from opendive.commands import parse_line
+from opendive.decide.fake import FakeDecider
+from opendive.elements import parse_table
 
 from brain_host import as_brain_host
 from test_elements import FIELD, payload

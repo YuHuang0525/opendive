@@ -10,9 +10,9 @@ wrote open "<the game>" 6 times out of 6; without it, it clicked the project
 import asyncio
 import json
 
-from freefall.brain.prompt import APPS_HINT
-from freefall.providers.fake import FakeProvider
-from freefall.server.session import apps_hint, open_apps
+from opendive.brain.prompt import APPS_HINT
+from opendive.providers.fake import FakeProvider
+from opendive.server.session import apps_hint, open_apps
 
 from brain_host import as_brain_host
 from test_elements import client
@@ -65,7 +65,7 @@ def test_the_planner_gets_the_list_and_loses_it_when_the_client_stops_sending(mo
                 yield chunk
 
         planner.stream = recording
-        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
         as_brain_host(monkeypatch, "macos")
         async with client(decider="local") as (ws, s):
 

@@ -2,16 +2,16 @@ import asyncio
 
 import pytest
 
-from freefall.act.events import HeldState, plan_events, release_all
-from freefall.act.executor import Executor
-from freefall.act.interrupt import ESC_KEYCODE, UserInputMonitor
-from freefall.act.keys import KEY_CODES, MODIFIER_FLAGS, parse_combo
-from freefall.act.mapping import Mapping
-from freefall.act.quartz import DryRunBackend
-from freefall.clock import SessionClock
-from freefall.commands import parse_line
-from freefall.safety.killswitch import KillSwitch
-from freefall.types import DisplayGeometry, Frame
+from opendive.act.events import HeldState, plan_events, release_all
+from opendive.act.executor import Executor
+from opendive.act.interrupt import ESC_KEYCODE, UserInputMonitor
+from opendive.act.keys import KEY_CODES, MODIFIER_FLAGS, parse_combo
+from opendive.act.mapping import Mapping
+from opendive.act.quartz import DryRunBackend
+from opendive.clock import SessionClock
+from opendive.commands import parse_line
+from opendive.safety.killswitch import KillSwitch
+from opendive.types import DisplayGeometry, Frame
 from brain_host import as_brain_host
 
 
@@ -42,7 +42,7 @@ def test_failed_chord_releases_only_posted_keys():
 
 def test_layout_key_up_uses_original_code():
     from types import SimpleNamespace
-    from freefall.act.quartz import QuartzBackend
+    from opendive.act.quartz import QuartzBackend
 
     backend = QuartzBackend.__new__(QuartzBackend)
     backend.source = None
@@ -60,7 +60,7 @@ def test_layout_key_up_uses_original_code():
 
 
 def test_parse_combo_plus_and_safety():
-    from freefall.safety.gate import SafetyGate
+    from opendive.safety.gate import SafetyGate
 
     assert parse_combo("+") is None
     assert parse_combo("plus") == ["+"]
@@ -75,7 +75,7 @@ def test_layout_shifted_and_option_punctuation():
     """Italian ISO layout stub: no real keyboard, nothing is posted."""
     from types import SimpleNamespace
 
-    from freefall.act.quartz import QuartzBackend
+    from opendive.act.quartz import QuartzBackend
 
     shift = MODIFIER_FLAGS["shift"]
     option = MODIFIER_FLAGS["option"]

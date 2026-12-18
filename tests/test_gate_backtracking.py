@@ -16,7 +16,7 @@ import threading
 import time
 from pathlib import Path
 
-from freefall.safety import gate as g
+from opendive.safety import gate as g
 
 DATA = json.loads(
     (Path(__file__).resolve().parents[1] / "tests/fixtures/gate/backtracking.json").read_text(encoding="utf-8")

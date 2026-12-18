@@ -25,11 +25,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from freefall.config import Config
-from freefall.live import LiveAgent, make_backend
-from freefall.providers import _http, chatgpt
-from freefall.server.session import Session
-from freefall.types import Frame
+from opendive.config import Config
+from opendive.live import LiveAgent, make_backend
+from opendive.providers import _http, chatgpt
+from opendive.server.session import Session
+from opendive.types import Frame
 
 REQUESTS = ["Work out twelve times seven on the calculator.", "Use the calculator to add nine and five."]
 KEYS = "789/456*123-0.=+"

@@ -1,5 +1,5 @@
 #!/usr/bin/env swift
-// Generate Sayfall's AppIcon.icns: the pointer, a black caption box pulled out to
+// Generate OpenDive's AppIcon.icns: the pointer, a black caption box pulled out to
 // a point with the three voice bars inside, on yellow. Flat, like a subtitle.
 // Usage: swift app/scripts/make_icon.swift [output.icns]
 import AppKit
@@ -54,7 +54,7 @@ func draw(size px: Int) -> NSBitmapImageRep {
 }
 
 let fm = FileManager.default
-let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("Sayfall-\(ProcessInfo.processInfo.processIdentifier).iconset")
+let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("OpenDive-\(ProcessInfo.processInfo.processIdentifier).iconset")
 try? fm.removeItem(at: tmp)
 try fm.createDirectory(at: tmp, withIntermediateDirectories: true)
 defer { try? fm.removeItem(at: tmp) }
@@ -75,7 +75,7 @@ guard proc.terminationStatus == 0 else {
     fputs("iconutil failed with status \(proc.terminationStatus)\n", stderr)
     exit(1)
 }
-if let preview = ProcessInfo.processInfo.environment["FREEFALL_ICON_PREVIEW"], !preview.isEmpty {
+if let preview = ProcessInfo.processInfo.environment["OPENDIVE_ICON_PREVIEW"], !preview.isEmpty {
     try draw(size: 512).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: preview))
 }
 print("wrote \(out.path)")

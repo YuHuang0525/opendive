@@ -10,11 +10,11 @@ import math
 
 import pytest
 
-from freefall.config import Config
-from freefall.live import make_backend
-from freefall.live import chatgpt as live
-from freefall.providers import chatgpt
-from freefall.providers.base import ProviderError
+from opendive.config import Config
+from opendive.live import make_backend
+from opendive.live import chatgpt as live
+from opendive.providers import chatgpt
+from opendive.providers.base import ProviderError
 
 
 class Peer:
@@ -172,7 +172,7 @@ def test_a_request_the_voice_model_answers_itself_is_handed_over_anyway(monkeypa
     run(scenario)
 
 
-@pytest.mark.parametrize("words", ["Thank you so much", "Good morning Sayfall", "Nice one"])
+@pytest.mark.parametrize("words", ["Thank you so much", "Good morning OpenDive", "Nice one"])
 def test_small_talk_is_not_handed_over(monkeypatch, words):
     monkeypatch.setattr(live, "MISSED_AFTER_S", 0.05)
 

@@ -6,13 +6,13 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from freefall.brain.head_start import HeadStart, HeadStartProvider, request_key, spoken_words
-from freefall.config import Config
-from freefall.live.agent import LiveAgent
-from freefall.live.base import LiveEvent
-from freefall.providers.base import Message, ProviderError
-from freefall.server.session import Session
-from freefall.types import Frame
+from opendive.brain.head_start import HeadStart, HeadStartProvider, request_key, spoken_words
+from opendive.config import Config
+from opendive.live.agent import LiveAgent
+from opendive.live.base import LiveEvent
+from opendive.providers.base import Message, ProviderError
+from opendive.server.session import Session
+from opendive.types import Frame
 
 MSGS = [Message("system", "S"), Message("user", "Task: a\nTasks:\n#0 [active] a")]
 
@@ -163,7 +163,7 @@ class Voice:
 def session_test(monkeypatch, tmp_path, scenario, **cfg):
     async def go():
         planner = Planner()
-        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
         s = Session(Config(provider="chatgpt:", decider="local", grounder="", data_dir=str(tmp_path), **cfg))
         s.ring.push(Frame(jpeg(), 64, 40, s.clock.now()))
         voice = Voice()

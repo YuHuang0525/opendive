@@ -6,12 +6,12 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from freefall.config import Config
-from freefall.live import LiveAgent, make_backend
-from freefall.live.deepgram import CHUNK_BYTES, FluxBackend, request_text
-from freefall.providers.base import ProviderError
-from freefall.server.session import LiveStartError, Session
-from freefall.types import Frame
+from opendive.config import Config
+from opendive.live import LiveAgent, make_backend
+from opendive.live.deepgram import CHUNK_BYTES, FluxBackend, request_text
+from opendive.providers.base import ProviderError
+from opendive.server.session import LiveStartError, Session
+from opendive.types import Frame
 
 
 class Socket:
@@ -46,7 +46,7 @@ def mock_connection(monkeypatch, socket):
         assert (parts.scheme, parts.netloc, parts.path) == ("wss", "api.deepgram.com", "/v2/listen")
         query = parse_qs(parts.query)
         # Names it is told to expect, each one a parameter of its own (a comma list is read as one name).
-        assert query.pop("keyterm")[:3] == ["Sayfall", "Claude", "Claude Desktop"]
+        assert query.pop("keyterm")[:3] == ["OpenDive", "Claude", "Claude Desktop"]
         assert query == dict(
             model=["flux-general-en"],
             encoding=["linear16"],
@@ -57,7 +57,7 @@ def mock_connection(monkeypatch, socket):
         assert kwargs["additional_headers"] == {"Authorization": "Token mock-key"}
         return socket
 
-    monkeypatch.setattr("freefall.live.deepgram.connect", connect)
+    monkeypatch.setattr("opendive.live.deepgram.connect", connect)
     monkeypatch.setenv("DEEPGRAM_API_KEY", "mock-key")
 
 
@@ -72,23 +72,24 @@ def test_missing_key_and_unsupported_models(monkeypatch):
 
 def test_any_sentence_is_a_request_and_a_leading_name_is_dropped():
     assert request_text("Click the button") == "Click the button"
-    assert request_text("I told Sayfall to search") == "I told Sayfall to search"
+    assert request_text("I told OpenDive to search") == "I told OpenDive to search"
     assert request_text("Stop the timer") == "Stop the timer"
-    assert request_text("Hey, Say Fall, open Mail.") == "open Mail."
-    assert request_text("Hey. Say, fall, what time is it?") == "what time is it?"
-    assert request_text("Hey Safe Fall, what is this?") == "what is this?"
-    assert request_text("Hey Say Full, show me.") == "show me."
-    assert request_text("Sayfall: stop the timer") == "stop the timer"
-    assert request_text("Safe fall, open Mail.") == "Safe fall, open Mail."  # a name only after "hey"
+    assert request_text("Hey, Open Dive, open Mail.") == "open Mail."
+    assert request_text("Hey. Open, dive, what time is it?") == "what time is it?"
+    assert request_text("Open-dive, show me.") == "show me."
+    assert request_text("OpenDive: stop the timer") == "stop the timer"
+    assert (
+        request_text("Open, dive into the folder.") == "Open, dive into the folder."
+    )  # split by a comma only after "hey"
     assert request_text("Stop!") == "Stop!"
-    for nothing in ("", "Um.", "Okay, yeah.", "Sayfall.", "Hey Sayfall, um"):
+    for nothing in ("", "Um.", "Okay, yeah.", "OpenDive.", "Hey OpenDive, um"):
         assert not request_text(nothing)
 
 
 def test_caption_marks_a_turn_with_nothing_to_hand_over():
     backend = FluxBackend("flux-general-en", "mock")
     for i, (text, request) in enumerate(
-        (("open Mail", "open Mail"), ("Um, okay.", ""), ("Hey Safe Fall, open Mail", "open Mail"))
+        (("open Mail", "open Mail"), ("Um, okay.", ""), ("Hey Open Dive, open Mail", "open Mail"))
     ):
         turn = dict(turn_index=i, transcript=text)
         partial = backend.turn_events(dict(turn, event="Update"))
@@ -132,7 +133,7 @@ def test_binary_audio_only_and_no_final_on_disconnect(monkeypatch):
         await backend.send_text("private note")
         await backend.send_tool_result("a", "task", {"private": True})
         assert ws.sent == [pcm * 2]
-        ws.turn("EagerEndOfTurn", "Sayfall, open mail")
+        ws.turn("EagerEndOfTurn", "OpenDive, open mail")
         ws.incoming.put_nowait(None)
         kinds = [e.kind async for e in backend.events()]
         assert kinds[-1] == "closed" and "draft" in kinds and "request" not in kinds
@@ -190,7 +191,7 @@ def test_flux_through_session(monkeypatch, tmp_path):
         ws, planner = Socket(), Planner()
         mock_connection(monkeypatch, ws)
         monkeypatch.setenv("ANTHROPIC_API_KEY", "mock-planner")
-        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
         cfg = Config(
             provider=planner.name, live_provider="deepgram:", decider="local", grounder="", data_dir=str(tmp_path)
         )
@@ -209,22 +210,22 @@ def test_flux_through_session(monkeypatch, tmp_path):
             agent = s.live
             assert isinstance(agent, LiveAgent)
             ws.turn("EndOfTurn", "Um, okay.")
-            ws.turn("Update", "Sayfall, where", 1)
-            ws.turn("Update", "Sayfall, what is this", 1)
-            await until(lambda: agent.user_text == "Sayfall, what is this")
+            ws.turn("Update", "OpenDive, where", 1)
+            ws.turn("Update", "OpenDive, what is this", 1)
+            await until(lambda: agent.user_text == "OpenDive, what is this")
             assert not planner.requests and s.job is None
-            ws.turn("EagerEndOfTurn", "Sayfall, what is this", 1)
+            ws.turn("EagerEndOfTurn", "OpenDive, what is this", 1)
             await until(lambda: len(planner.requests) == 1)
             assert s.job is None
-            ws.turn("TurnResumed", "Sayfall, what is this window", 1)
+            ws.turn("TurnResumed", "OpenDive, what is this window", 1)
             await until(lambda: planner.aborted)
             assert s.head is None and s.job is None
-            ws.turn("EagerEndOfTurn", "Sayfall, what is this window?", 1)
+            ws.turn("EagerEndOfTurn", "OpenDive, what is this window?", 1)
             await until(lambda: len(planner.requests) == 2)
             assert s.job is None and "Task: what is this window?" in planner.requests[-1]
             assert "short direct reply" in planner.requests[-1] and "may not be meant for you" in planner.requests[-1]
             assert not any(kind == "say" for kind, _ in events)
-            ws.turn("EndOfTurn", "Sayfall, what is this window?", 1)
+            ws.turn("EndOfTurn", "OpenDive, what is this window?", 1)
             await until(lambda: s.job is not None and s.job.done())
             assert s.job_provider.hit and len(planner.requests) == 2
             assert [data["text"] for kind, data in events if kind == "say"] == ["This is a blank window."]
@@ -232,8 +233,8 @@ def test_flux_through_session(monkeypatch, tmp_path):
                 False,
                 True,
             ]
-            ws.turn("EndOfTurn", "Sayfall, another click", 1)
-            ws.turn("EndOfTurn", "Sayfall, earlier click", 0)
+            ws.turn("EndOfTurn", "OpenDive, another click", 1)
+            ws.turn("EndOfTurn", "OpenDive, earlier click", 0)
             ws.turn("EndOfTurn", "Stop!", 2)
             await until(lambda: s.fresh_after is not None and not s.stopping and agent.user_text == "Stop!")
             assert len(planner.requests) == 2 and len(s.tasks.list()) == 1
@@ -281,7 +282,7 @@ def test_each_sentence_is_read_with_the_ones_before(monkeypatch, tmp_path):
         ws, planner = Socket(), Planner()
         mock_connection(monkeypatch, ws)
         monkeypatch.setenv("ANTHROPIC_API_KEY", "mock-planner")
-        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
         cfg = Config(
             provider=planner.name,
             live_provider="deepgram:",
@@ -319,7 +320,7 @@ def test_each_sentence_is_read_with_the_ones_before(monkeypatch, tmp_path):
             assert not s.memory and len(s.conversation) == 3
             # Live can stay on for hours. A task cut short a while ago is not picked up again,
             # and what was said long ago is not this conversation.
-            from freefall.server.session import CONVERSATION_TTL_S, CUT_SHORT_TTL_S, conversation_hint
+            from opendive.server.session import CONVERSATION_TTL_S, CUT_SHORT_TTL_S, conversation_hint
 
             assert "result: cut short" in conversation_hint(s.conversation, s.conversation[0].at + CUT_SHORT_TTL_S)
             later = conversation_hint(s.conversation, s.conversation[0].at + CUT_SHORT_TTL_S + 1)
@@ -339,7 +340,7 @@ def test_each_sentence_is_read_with_the_ones_before(monkeypatch, tmp_path):
 
 def test_words_heard_mid_task_go_to_the_planner_that_is_working(monkeypatch, tmp_path):
     """A new sentence used to stop whatever was running. Most are the rest of
-    the request or not meant for Sayfall: the task goes on and reads them at
+    the request or not meant for OpenDive: the task goes on and reads them at
     its next step. If it ends first, they start as a request of their own."""
     from io import BytesIO
 
@@ -370,7 +371,7 @@ def test_words_heard_mid_task_go_to_the_planner_that_is_working(monkeypatch, tmp
         ws, planner = Socket(), Planner()
         mock_connection(monkeypatch, ws)
         monkeypatch.setenv("ANTHROPIC_API_KEY", "mock-planner")
-        monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+        monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
         cfg = Config(
             provider=planner.name,
             live_provider="deepgram:",
@@ -419,7 +420,7 @@ def test_words_heard_mid_task_go_to_the_planner_that_is_working(monkeypatch, tmp
 
 
 def test_only_a_correction_stops_the_task_at_once():
-    from freefall.live.agent import corrects
+    from opendive.live.agent import corrects
 
     for text in (
         "No, the other one.",
@@ -436,7 +437,7 @@ def test_only_a_correction_stops_the_task_at_once():
 
 # ------------------------------------------------------------------ Nova-3
 def nova(*hints):
-    from freefall.live.deepgram import NovaBackend
+    from opendive.live.deepgram import NovaBackend
 
     return NovaBackend("nova-3", "mock-key", hints)
 
@@ -450,7 +451,7 @@ def kinds(events):
 
 
 def test_nova_is_chosen_by_name_and_takes_languages(monkeypatch):
-    from freefall.live.deepgram import NovaBackend
+    from opendive.live.deepgram import NovaBackend
 
     monkeypatch.setenv("DEEPGRAM_API_KEY", "mock-key")
     backend = make_backend("deepgram:nova-3:en+zh", Config())
@@ -467,7 +468,7 @@ def test_nova_is_chosen_by_name_and_takes_languages(monkeypatch):
         seen.update(url=urlsplit(url), headers=kwargs["additional_headers"])
         return Socket()
 
-    monkeypatch.setattr("freefall.live.deepgram.connect", connect)
+    monkeypatch.setattr("opendive.live.deepgram.connect", connect)
     asyncio.run(backend.connect("", ()))
     query = parse_qs(seen["url"].query)
     assert seen["url"].path == "/v1/listen" and seen["headers"] == {"Authorization": "Token mock-key"}
@@ -513,6 +514,6 @@ def test_nova_stop_filler_and_a_confirmation_that_never_comes():
 
 
 def test_a_reply_in_chinese_heard_back_is_still_an_echo():
-    from freefall.live.agent import _units
+    from opendive.live.agent import _units
 
     assert _units("打开 Chrome 设置") == ["打", "开", "chrome", "设", "置"]

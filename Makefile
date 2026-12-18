@@ -1,6 +1,6 @@
-# Sayfall: one-word entry points. Everything stays inside this folder (.venv, app/build).
+# OpenDive: one-word entry points. Everything stays inside this folder (.venv, app/build).
 PY := .venv/bin/python
-CLI := $(PY) -m freefall.cli
+CLI := $(PY) -m opendive.cli
 RUFF := uvx --quiet ruff@0.17.6
 # Own temp folder: the shared system one is cleaned up by other pytest runs on
 # the same machine, which fails tests at setup.
@@ -10,10 +10,10 @@ PYTEST := $(PY) -m pytest -p no:cacheprovider --basetemp .scratch/pytest-tmp
 	test test-python test-swift fmt ci lint lint-swift check-tree bench-speed bench-voice bench-report icon clean
 
 help:
-	@echo "make app          build Sayfall.app and its Python brain (scripts/install.sh)"
+	@echo "make app          build OpenDive.app and its Python brain (scripts/install.sh)"
 	@echo "make app-stable   same, signed with a local identity so rebuilds keep macOS permissions"
 	@echo "make app-debug    same as make app, with a faster debug build"
-	@echo "make open         open app/build/Sayfall.app"
+	@echo "make open         open app/build/OpenDive.app"
 	@echo "make doctor       check permissions, sign-ins and models, with fixes in plain words"
 	@echo "make demo         safe dry run in the terminal with a scripted model (no key)"
 	@echo "make brain        run the brain by hand on ws://127.0.0.1:8785 (the app starts one by itself)"
@@ -22,7 +22,7 @@ help:
 	@echo "make fmt          format the Python code"
 	@echo "make bench-voice  time spoken requests (ChatGPT by default, optional Flux + Claude)"
 	@echo "make bench-speed  time the planner loop offline"
-	@echo "make dmg          dist/Sayfall.dmg with the brain inside (scripts/build_dmg.sh)"
+	@echo "make dmg          dist/OpenDive.dmg with the brain inside (scripts/build_dmg.sh)"
 	@echo "make clean        remove .venv and build output"
 
 app:
@@ -32,13 +32,13 @@ app-debug:
 	scripts/install.sh --debug
 
 app-stable:
-	FREEFALL_LOCAL_SIGN=1 scripts/install.sh
+	OPENDIVE_LOCAL_SIGN=1 scripts/install.sh
 
 brain-only:
 	scripts/install.sh --brain
 
 open:
-	open app/build/Sayfall.app
+	open app/build/OpenDive.app
 
 $(PY):
 	scripts/install.sh --brain

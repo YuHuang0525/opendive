@@ -7,8 +7,8 @@ steps, which ended while the user was still waiting for it to carry on.
 import asyncio
 import json
 
-from freefall.brain.prompt import KEEP_GOING_HINT, KEEPING_ON, KEEPING_ON_ZH
-from freefall.providers.fake import FakeProvider
+from opendive.brain.prompt import KEEP_GOING_HINT, KEEPING_ON, KEEPING_ON_ZH
+from opendive.providers.fake import FakeProvider
 
 from brain_host import as_brain_host
 from test_confirm_unanswered import Voice
@@ -28,7 +28,7 @@ async def run(monkeypatch, replies, task, voice=True):
             yield chunk
 
     planner.stream = recording
-    monkeypatch.setattr("freefall.server.session.get_provider", lambda *_: planner)
+    monkeypatch.setattr("opendive.server.session.get_provider", lambda *_: planner)
     as_brain_host(monkeypatch, "macos")
     said, ran = [], 0
     async with client(decider="local") as (ws, s):
